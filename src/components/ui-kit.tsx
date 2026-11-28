@@ -28,7 +28,9 @@ export function PageHeader({
           </span>
         )}
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-600 max-w-2xl leading-relaxed">{description}</p>}
+        {description && (
+          <p className="mt-1 text-sm text-slate-600 max-w-2xl leading-relaxed">{description}</p>
+        )}
       </div>
       {action}
     </div>
@@ -69,7 +71,9 @@ export function StatCard({
           <Icon className="size-[18px]" />
         </span>
       </div>
-      <p className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+      <p className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+        {value}
+      </p>
       {hint && <p className="mt-1 text-xs text-slate-500 font-medium">{hint}</p>}
     </div>
   );
@@ -87,7 +91,12 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-slate-200/80 bg-card p-5 sm:p-6 shadow-xs", className)}>
+    <section
+      className={cn(
+        "rounded-2xl border border-slate-200/80 bg-card p-5 sm:p-6 shadow-xs",
+        className,
+      )}
+    >
       {(title || action) && (
         <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
           {title && <h2 className="text-base font-bold text-slate-900">{title}</h2>}
@@ -145,14 +154,7 @@ export function Ring({
             <stop offset="100%" stopColor="#4F46E5" />
           </linearGradient>
         </defs>
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke="#E2E8F0"
-          strokeWidth="10"
-          fill="none"
-        />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#E2E8F0" strokeWidth="10" fill="none" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -207,7 +209,7 @@ export function ModuleCard({
           slug={module.slug}
           className={cn(
             "size-full transition-transform duration-500 group-hover:scale-105",
-            !available && "opacity-80 grayscale-[30%]"
+            !available && "opacity-80 grayscale-[30%]",
           )}
         />
         <div className="absolute left-3 top-3">
@@ -237,7 +239,7 @@ export function ModuleCard({
           <span
             className={cn(
               "inline-flex items-center gap-1 font-bold",
-              available ? "text-blue-600" : "text-slate-500"
+              available ? "text-blue-600" : "text-slate-500",
             )}
           >
             {available ? "Open Module" : "Preview"}{" "}
@@ -263,8 +265,8 @@ export function ComingSoonModule({ module }: { module: DisasterModule }) {
           <div className="mt-5 flex items-center gap-3 rounded-xl border border-blue-200/60 bg-blue-50/80 p-3.5 text-xs text-blue-900">
             <Sparkles className="size-4 shrink-0 text-blue-600" />
             <span>
-              Target curriculum release: <b>{module.eta}</b>. {module.lessons} virtual lab lessons and interactive
-              simulations planned.
+              Target curriculum release: <b>{module.eta}</b>. {module.lessons} virtual lab lessons
+              and interactive simulations planned.
             </span>
           </div>
         </div>
@@ -272,7 +274,10 @@ export function ComingSoonModule({ module }: { module: DisasterModule }) {
       <Panel title="Planned Learning Outcomes">
         <ul className="grid gap-3 sm:grid-cols-2">
           {module.objectives.map((o, i) => (
-            <li key={o} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs text-slate-700">
+            <li
+              key={o}
+              className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs text-slate-700"
+            >
               <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-blue-100 font-mono text-xs font-bold text-blue-700">
                 {i + 1}
               </span>

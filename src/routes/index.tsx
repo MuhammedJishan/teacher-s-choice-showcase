@@ -13,6 +13,7 @@ import {
 import { Logo } from "@/components/app-shell";
 import { modules } from "@/lib/data";
 import { StatusPill, DisasterIllustration } from "@/components/ui-kit";
+import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,22 +38,45 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  const { user, profile } = useAuth();
+
   return (
     <div className="min-h-screen bg-slate-50/50 text-slate-900">
       {/* Top Navbar */}
       <nav className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <Logo />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <span className="hidden text-xs font-semibold uppercase tracking-wider text-slate-500 sm:block font-mono">
               B.Tech CSE Capstone Project
             </span>
-            <Link
-              to="/student"
-              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
-            >
-              Launch Portal
-            </Link>
+            {user ? (
+              <Link
+                to={
+                  profile?.role === "teacher" || profile?.role === "admin" ? "/teacher" : "/student"
+                }
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+              >
+                My Workspace ({profile?.full_name ? profile.full_name.split(" ")[0] : "Active"})
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  search={{ redirect: undefined }}
+                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/login"
+                  search={{ redirect: "/student" }}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
+                >
+                  Launch Portal
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </nav>
@@ -72,12 +96,17 @@ function Landing() {
               </div>
 
               <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.12] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-                Be ready for <span className="text-blue-600 underline decoration-blue-200 underline-offset-4">every hazard</span> — before it occurs.
+                Be ready for{" "}
+                <span className="text-blue-600 underline decoration-blue-200 underline-offset-4">
+                  every hazard
+                </span>{" "}
+                — before it occurs.
               </h1>
 
               <p className="mt-5 max-w-xl text-base text-slate-600 leading-relaxed sm:text-lg">
-                ReadySphere bridges theoretical safety drills with interactive engineering:
-                gamified decision challenges, simulated sensor monitoring, and intelligent evacuation pathfinding for schools.
+                ReadySphere bridges theoretical safety drills with interactive engineering: gamified
+                decision challenges, simulated sensor monitoring, and intelligent evacuation
+                pathfinding for schools.
               </p>
 
               {/* Engineering Feature Badges */}
@@ -103,9 +132,15 @@ function Landing() {
             {/* Right Column: Portal Gateway Cards */}
             <div className="rounded-3xl border border-slate-200/90 bg-slate-50/60 p-6 sm:p-8 shadow-sm">
               <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 font-mono">PORTAL ACCESS</span>
-                <h2 className="mt-1 font-display text-2xl font-bold text-slate-900">Choose Workspace</h2>
-                <p className="text-xs text-slate-500 mt-1">Select your role to explore the interactive ReadySphere environment.</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 font-mono">
+                  PORTAL ACCESS
+                </span>
+                <h2 className="mt-1 font-display text-2xl font-bold text-slate-900">
+                  Choose Workspace
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Select your role to explore the interactive ReadySphere environment.
+                </p>
               </div>
 
               <div className="space-y-4">
@@ -113,8 +148,8 @@ function Landing() {
                   to="/student"
                   icon={GraduationCap}
                   title="Student Portal"
-                  badge="Interactive Learning"
-                  desc="Learn fire & disaster safety, take PASS challenges, and run evacuation simulations."
+                  badge="Fire Safety Focus"
+                  desc="Interactive fire prevention lessons, PASS extinguisher techniques, decision drills, and evacuation simulations."
                   color="blue"
                 />
                 <RoleButton
@@ -148,7 +183,8 @@ function Landing() {
             Multi-Disaster Modules
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
-            Each curriculum pairs conceptual safety protocols with technical engineering simulations. Fire Safety is live now with four additional modules in development.
+            Each curriculum pairs conceptual safety protocols with technical engineering
+            simulations. Fire Safety is live now with four additional modules in development.
           </p>
         </div>
 
@@ -189,9 +225,12 @@ function Landing() {
 
       {/* Academic Footer */}
       <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500 leading-relaxed">
-        <p className="font-semibold text-slate-700">ReadySphere · B.Tech Computer Science & Engineering Capstone Project</p>
+        <p className="font-semibold text-slate-700">
+          ReadySphere · B.Tech Computer Science & Engineering Capstone Project
+        </p>
         <p className="mt-1">
-          Designed for academic demonstration and campus safety education. Follow official institutional emergency protocols during live events.
+          Designed for academic demonstration and campus safety education. Follow official
+          institutional emergency protocols during live events.
         </p>
       </footer>
     </div>

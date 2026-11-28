@@ -34,15 +34,15 @@ export const modules: DisasterModule[] = [
     name: "Earthquake Preparedness",
     short: "Earthquake",
     description:
-      "Master Drop, Cover and Hold On, recognise safe zones and plan post-quake evacuation.",
-    status: "coming-soon",
-    lessons: 10,
-    eta: "Term 2, 2027",
+      "Master Drop, Cover and Hold On, recognise safe zones, identify room hazards, and execute safe post-quake evacuation.",
+    status: "available",
+    lessons: 7,
     objectives: [
-      "Practise Drop, Cover and Hold On",
-      "Identify safe and unsafe zones in a building",
-      "Prepare a personal emergency kit",
-      "Plan a safe post-quake evacuation",
+      "Practise the four steps of Drop, Cover and Hold On",
+      "Identify classroom and laboratory seismic hazards",
+      "Interpret ADXL345 acceleration and MPU-6050 structural tilt telemetry",
+      "Plan a safe post-quake egress to open ground assembly areas",
+      "Understand why damaged buildings require professional structural inspection",
     ],
   },
   {
@@ -50,55 +50,58 @@ export const modules: DisasterModule[] = [
     name: "Flood Preparedness",
     short: "Flood",
     description:
-      "Understand flood warnings, move to higher ground and stay safe around floodwater.",
-    status: "coming-soon",
-    lessons: 9,
-    eta: "Term 3, 2027",
+      "Understand three-tier flood warnings, move to higher ground, avoid moving water, and monitor ultrasonic culvert sensors.",
+    status: "available",
+    lessons: 7,
     objectives: [
-      "Interpret flood alerts and warning levels",
-      "Know when and how to move to higher ground",
-      "Avoid hazards of moving water",
-      "Support community relief efforts",
+      "Interpret three-tier flood warning stages: Advisory, Warning, Severe Inundation",
+      "Follow the 'Turn Around, Don't Drown' rule around moving floodwater",
+      "Monitor HC-SR04 water levels and tipping-bucket rainfall telemetry",
+      "Identify low-lying drainage hazards and electrical water exposure",
+      "Execute vertical evacuation and designated safe high ground routing",
     ],
   },
   {
     slug: "cyclone",
     name: "Cyclone Preparedness",
     short: "Cyclone",
-    description: "Track cyclone warnings, secure your space and shelter safely through high winds.",
-    status: "coming-soon",
-    lessons: 8,
-    eta: "Term 4, 2027",
+    description:
+      "Track cyclone warnings, secure spaces, shelter safely from high-velocity gales, and monitor barometric pressure.",
+    status: "available",
+    lessons: 7,
     objectives: [
-      "Understand cyclone categories and warnings",
-      "Secure classrooms and homes before landfall",
-      "Choose a safe indoor shelter",
-      "Stay safe during the eye and aftermath",
+      "Interpret IMD tropical cyclone warning categories (Depression to Super Cyclone)",
+      "Monitor IOT-WIND-07 anemometer and IOT-BARO-08 barometric pressure telemetry",
+      "Execute indoor shelter-in-place procedures away from exterior windows",
+      "Understand the deceptive calm of the cyclone eye and aftershock gale reversal",
+      "Avoid post-storm electrical hazards, downed power lines, and damaged trees",
     ],
   },
   {
-    slug: "other",
-    name: "Other Emergencies",
-    short: "Other",
+    slug: "general-safety",
+    name: "General Emergency & First-Aid",
+    short: "Emergency",
     description:
-      "Lockdowns, medical emergencies, gas leaks and more — future expansion for all-hazard readiness.",
-    status: "coming-soon",
-    lessons: 6,
-    eta: "Future expansion",
+      "Triage campus emergencies, communicate vital information to responders, provide age-appropriate first-aid, and monitor access.",
+    status: "available",
+    lessons: 7,
     objectives: [
-      "Respond to medical emergencies and basic first aid",
-      "Follow lockdown and shelter-in-place procedures",
-      "Recognise gas leaks and chemical hazards",
-      "Communicate clearly during any emergency",
+      "Apply the 'Check, Call, Care' foundational first-aid protocol",
+      "Deliver structured emergency dispatch reports (What, Where, Who, Hazards, Needs)",
+      "Provide safe initial care for minor burns, smoke exposure, and suspected fractures",
+      "Recognise when NOT to move an injured person without trained medical responders",
+      "Monitor IOT-DOOR-09 egress status and IOT-MCP-10 manual break-glass call points",
     ],
   },
 ];
 
-export const getModule = (slug: string) => modules.find((m) => m.slug === slug);
+export const getModule = (slug: string) =>
+  modules.find((m) => m.slug === slug || (slug === "other" && m.slug === "general-safety"));
 
 export const student = {
-  name: "Aarav Sharma",
-  className: "Grade 9 – B",
+  name: "Aarav Sharma (Sample Learner)",
+  institution: "Alliance University – Central Campus, Anekal, Bengaluru",
+  className: "B.Tech CSE · Section B (Demonstration Cohort)",
   xp: 2840,
   nextLevelXp: 3500,
   level: 7,
@@ -106,6 +109,7 @@ export const student = {
   preparedness: 78,
   streak: 9,
   rank: 4,
+  isDemonstrationData: true,
 };
 
 export const fireLessons = [
@@ -123,6 +127,172 @@ export const fireLessons = [
   { id: 12, title: "Final Fire Safety Assessment", minutes: 20, xp: 150, done: false },
 ];
 
+export const earthquakeLessons = [
+  {
+    id: 101,
+    title: "Seismic Waves & Ground Acceleration (P & S Waves)",
+    minutes: 8,
+    xp: 50,
+    done: true,
+  },
+  { id: 102, title: "The Golden Rule: Drop, Cover and Hold On", minutes: 10, xp: 60, done: true },
+  { id: 103, title: "Classroom & Lab Hazard Mitigation", minutes: 9, xp: 70, done: false },
+  { id: 104, title: "Why You Must NOT Run or Use Elevators", minutes: 7, xp: 50, done: false },
+  {
+    id: 105,
+    title: "Structural Damage Assessment: Cracks vs Tilt",
+    minutes: 11,
+    xp: 80,
+    done: false,
+  },
+  {
+    id: 106,
+    title: "Safe Post-Quake Egress & Open Ground Assembly",
+    minutes: 10,
+    xp: 80,
+    done: false,
+  },
+  { id: 107, title: "Final Earthquake Safety Assessment", minutes: 15, xp: 120, done: false },
+];
+
+export const floodLessons = [
+  {
+    id: 201,
+    title: "Understanding Inundation & Cloudburst Meteorology",
+    minutes: 8,
+    xp: 50,
+    done: true,
+  },
+  {
+    id: 202,
+    title: "Three-Tier Flood Alert Levels: Advisory, Warning, Inundation",
+    minutes: 9,
+    xp: 60,
+    done: true,
+  },
+  {
+    id: 203,
+    title: "'Turn Around, Don't Drown': Force of Moving Water",
+    minutes: 10,
+    xp: 70,
+    done: false,
+  },
+  {
+    id: 204,
+    title: "Campus Drainage, Culverts & Retention Basins",
+    minutes: 8,
+    xp: 60,
+    done: false,
+  },
+  {
+    id: 205,
+    title: "Electrical & Submerged Infrastructure Hazards",
+    minutes: 9,
+    xp: 70,
+    done: false,
+  },
+  { id: 206, title: "Vertical Evacuation vs High-Ground Routes", minutes: 10, xp: 80, done: false },
+  { id: 207, title: "Final Flood Preparedness Assessment", minutes: 15, xp: 120, done: false },
+];
+
+export const cycloneLessons = [
+  {
+    id: 301,
+    title: "Tropical Cyclone Physics: Low Pressure & Wind Velocity",
+    minutes: 8,
+    xp: 50,
+    done: true,
+  },
+  {
+    id: 302,
+    title: "IMD Cyclone Alert Tiers: Watch, Warning, Landfall",
+    minutes: 9,
+    xp: 60,
+    done: true,
+  },
+  {
+    id: 303,
+    title: "Campus Window Shuttering & Flying Debris Protection",
+    minutes: 8,
+    xp: 60,
+    done: false,
+  },
+  {
+    id: 304,
+    title: "The Deceptive 'Eye of the Storm' & Wind Direction Shift",
+    minutes: 10,
+    xp: 70,
+    done: false,
+  },
+  {
+    id: 305,
+    title: "Emergency Kit Assembly for Extended Power Loss",
+    minutes: 7,
+    xp: 50,
+    done: false,
+  },
+  {
+    id: 306,
+    title: "Post-Storm Electrical Safety & Downed Power Lines",
+    minutes: 9,
+    xp: 70,
+    done: false,
+  },
+  { id: 307, title: "Final Cyclone Preparedness Assessment", minutes: 15, xp: 120, done: false },
+];
+
+export const generalSafetyLessons = [
+  {
+    id: 401,
+    title: "The 'Check, Call, Care' Protocol & Scene Safety",
+    minutes: 8,
+    xp: 50,
+    done: true,
+  },
+  {
+    id: 402,
+    title: "Accurate Dispatch Reporting: The 5-Point Message",
+    minutes: 9,
+    xp: 60,
+    done: true,
+  },
+  {
+    id: 403,
+    title: "First-Aid for Minor Thermal Burns (20-Min Water Rule)",
+    minutes: 10,
+    xp: 70,
+    done: false,
+  },
+  {
+    id: 404,
+    title: "Smoke Inhalation Recovery & Fresh-Air Triage",
+    minutes: 8,
+    xp: 60,
+    done: false,
+  },
+  {
+    id: 405,
+    title: "Suspected Fractures: Immobilisation vs Manipulation",
+    minutes: 9,
+    xp: 70,
+    done: false,
+  },
+  {
+    id: 406,
+    title: "Break-Glass Manual Call Points & Egress Door Safety",
+    minutes: 7,
+    xp: 50,
+    done: false,
+  },
+  {
+    id: 407,
+    title: "Final General Emergency & First-Aid Certification",
+    minutes: 15,
+    xp: 120,
+    done: false,
+  },
+];
+
 export const simulations = [
   {
     id: "sim-1",
@@ -131,7 +301,7 @@ export const simulations = [
     minutes: 6,
     xp: 120,
     best: 92,
-    location: "Block A · Floor 2",
+    location: "Engineering Block (Demonstration CAD Layout)",
   },
   {
     id: "sim-2",
@@ -140,7 +310,7 @@ export const simulations = [
     minutes: 9,
     xp: 180,
     best: 74,
-    location: "Chemistry Lab",
+    location: "Chemistry Laboratory (Demonstration)",
   },
   {
     id: "sim-3",
@@ -149,7 +319,7 @@ export const simulations = [
     minutes: 8,
     xp: 180,
     best: null,
-    location: "Main Building",
+    location: "Main Building (Demonstration)",
   },
   {
     id: "sim-4",
@@ -158,7 +328,79 @@ export const simulations = [
     minutes: 12,
     xp: 250,
     best: null,
-    location: "Central Library",
+    location: "Central Library (Demonstration)",
+  },
+  {
+    id: "sim-quake-1",
+    title: "Earthquake Classroom Drill",
+    difficulty: "Beginner",
+    minutes: 5,
+    xp: 140,
+    best: null,
+    location: "Academic Block Room 204 (Demonstration Layout)",
+  },
+  {
+    id: "sim-quake-2",
+    title: "Campus Seismic Evacuation Drill",
+    difficulty: "Intermediate",
+    minutes: 8,
+    xp: 180,
+    best: null,
+    location: "Central Campus Open Athletic Grounds",
+  },
+  {
+    id: "sim-flood-1",
+    title: "Campus Flood Inundation Drill",
+    difficulty: "Intermediate",
+    minutes: 7,
+    xp: 160,
+    best: null,
+    location: "South Culvert & Stormwater Retention Basin",
+  },
+  {
+    id: "sim-flood-2",
+    title: "Basement Vertical Evacuation",
+    difficulty: "Advanced",
+    minutes: 10,
+    xp: 200,
+    best: null,
+    location: "Engineering Basement to Floor 1 High Ground",
+  },
+  {
+    id: "sim-cyclone-1",
+    title: "Severe Cyclonic Storm Shelter Drill",
+    difficulty: "Intermediate",
+    minutes: 8,
+    xp: 180,
+    best: null,
+    location: "Academic Quad Reinforced Auditorium",
+  },
+  {
+    id: "sim-cyclone-2",
+    title: "Post-Cyclone Hazard Egress",
+    difficulty: "Advanced",
+    minutes: 10,
+    xp: 220,
+    best: null,
+    location: "Campus Perimeter Road & Athletic Field",
+  },
+  {
+    id: "sim-med-1",
+    title: "Science Lab Chemical Smoke Triage",
+    difficulty: "Beginner",
+    minutes: 6,
+    xp: 140,
+    best: null,
+    location: "Building B Chemistry Lab Corridor",
+  },
+  {
+    id: "sim-med-2",
+    title: "Campus Dispatch Emergency Report Drill",
+    difficulty: "Intermediate",
+    minutes: 7,
+    xp: 160,
+    best: null,
+    location: "Campus Central Health Centre & Security Desk",
   },
 ];
 
@@ -262,7 +504,12 @@ export const skillRadar = [
 
 /* ---------------- Teacher ---------------- */
 
-export const teacher = { name: "Mrs. Kavita Rao", school: "Greenfield Public School" };
+export const teacher = {
+  name: "Dr. Kavita Rao (Demonstration Faculty)",
+  school: "Alliance University – Central Campus, Anekal, Bengaluru",
+  department: "Department of Computer Science & Engineering",
+  isDemonstrationData: true,
+};
 
 export const classes = ["Grade 9 – A", "Grade 9 – B", "Grade 9 – C", "Grade 10 – A"];
 
@@ -418,7 +665,7 @@ export const initialScenarios: Scenario[] = [
   {
     id: "s1",
     title: "Classroom Evacuation",
-    location: "Block A · Floor 2",
+    location: "Engineering Block (Demonstration CAD Layout)",
     difficulty: "Beginner",
     exits: 2,
     hazards: ["Smoke in corridor"],
@@ -428,7 +675,7 @@ export const initialScenarios: Scenario[] = [
   {
     id: "s2",
     title: "Science Lab Fire",
-    location: "Chemistry Lab",
+    location: "Chemistry Laboratory (Demonstration)",
     difficulty: "Intermediate",
     exits: 1,
     hazards: ["Chemical spill", "Electrical fire"],
@@ -438,7 +685,7 @@ export const initialScenarios: Scenario[] = [
   {
     id: "s3",
     title: "Blocked Stairwell",
-    location: "Main Building",
+    location: "Main Building (Demonstration)",
     difficulty: "Intermediate",
     exits: 3,
     hazards: ["Blocked stair B", "Low visibility"],
@@ -448,7 +695,7 @@ export const initialScenarios: Scenario[] = [
   {
     id: "s4",
     title: "Library Smoke Escape",
-    location: "Central Library",
+    location: "Central Library (Demonstration)",
     difficulty: "Advanced",
     exits: 2,
     hazards: ["Heavy smoke", "Crowding"],
