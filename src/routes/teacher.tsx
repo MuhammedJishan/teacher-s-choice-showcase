@@ -1,7 +1,17 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { LayoutDashboard, Layers, Map, ClipboardList, Users, BarChart3, FileText, User } from "lucide-react";
+import {
+  LayoutDashboard,
+  Layers,
+  Map,
+  ClipboardList,
+  Users,
+  BarChart3,
+  FileText,
+  User,
+} from "lucide-react";
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { teacher } from "@/lib/data";
+import { RequireAuth } from "@/components/auth-guard";
 
 const nav: NavItem[] = [
   { to: "/teacher", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -15,10 +25,19 @@ const nav: NavItem[] = [
 ];
 
 export const Route = createFileRoute("/teacher")({
-  head: () => ({ meta: [{ title: "Teacher Portal · ReadySphere" }, { name: "description", content: "Manage preparedness learning and track students." }, { property: "og:title", content: "Teacher Portal · ReadySphere" }, { property: "og:description", content: "Manage preparedness learning and track students." }] }),
+  head: () => ({
+    meta: [
+      { title: "Teacher Portal · ReadySphere" },
+      { name: "description", content: "Manage preparedness learning and track students." },
+      { property: "og:title", content: "Teacher Portal · ReadySphere" },
+      { property: "og:description", content: "Manage preparedness learning and track students." },
+    ],
+  }),
   component: () => (
-    <AppShell nav={nav} roleLabel="Teacher" user={teacher.name} userMeta={teacher.school}>
-      <Outlet />
-    </AppShell>
+    <RequireAuth allowedRoles={["teacher", "admin"]}>
+      <AppShell nav={nav} roleLabel="Teacher" user={teacher.name} userMeta={teacher.school}>
+        <Outlet />
+      </AppShell>
+    </RequireAuth>
   ),
 });

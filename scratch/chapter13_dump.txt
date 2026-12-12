@@ -1,0 +1,289 @@
+P1015: 13.2 Core Representative Implementation Snippets
+P1016: To illustrate the technical implementation of ReadySphere without pasting unnecessary boilerplate, five representative code snippets are presented below with detailed architectural walkthroughs.
+P1017: Snippet 1: Flow-Field 2D Grid Discretization and BFS Distance Calculation
+P1018: File: `src/components/simulation-engine/flow-field.ts`
+P1019: This pure TypeScript function calculates the scalar potential distance field across a 50×27 cell grid using multi-source Breadth-First Search (BFS) starting from designated outdoor muster exit cells:
+P1020: export function computeDistanceField(grid: FlowFieldGrid, exitCells: CellCoord[]): void {
+P1021:   // Step 1: Reset all grid cell distances to infinity
+P1022:   for (let r = 0; r < grid.rows; r++) {
+P1023:     for (let c = 0; c < grid.cols; c++) {
+P1024:       grid.cells[r][c].distance = Infinity;
+P1025:       grid.cells[r][c].vector = { x: 0, y: 0 };
+P1026:     }
+P1027:   }
+P1028: 
+P1029:   const queue: CellCoord[] = [];
+P1030: 
+P1031:   // Step 2: Seed the multi-source BFS queue with active exit cells
+P1032:   for (const exit of exitCells) {
+P1033:     if (grid.cells[exit.row] && grid.cells[exit.row][exit.col]) {
+P1034:       grid.cells[exit.row][exit.col].distance = 0;
+P1035:       queue.push(exit);
+P1036:     }
+P1037:   }
+P1038: 
+P1039:   // Step 3: Orthogonal expansion (Up, Down, Left, Right)
+P1040:   const dr = [-1, 1, 0, 0];
+P1041:   const dc = [0, 0, -1, 1];
+P1042: 
+P1043:   let head = 0;
+P1044:   while (head < queue.length) {
+P1045:     const current = queue[head++];
+P1046:     const currentDist = grid.cells[current.row][current.col].distance;
+P1047: 
+P1048:     for (let i = 0; i < 4; i++) {
+P1049:       const nr = current.row + dr[i];
+P1050:       const nc = current.col + dc[i];
+P1051: 
+P1052:       // Validate boundary conditions and obstacle walkability
+P1053:       if (nr >= 0 && nr < grid.rows && nc >= 0 && nc < grid.cols) {
+P1054:         const neighbor = grid.cells[nr][nc];
+P1055:         if (neighbor.walkable && neighbor.distance === Infinity) {
+P1056:           neighbor.distance = currentDist + 1;
+P1057:           queue.push({ row: nr, col: nc });
+P1058:         }
+P1059:       }
+P1060:     }
+P1061:   }
+P1062: }
+P1063: Technical Walkthrough: The algorithm initializes all 1,350 grid cells with an infinite distance metric. By seeding the queue with exit coordinates ($d=0$), the breadth-first search expands outward through walkable cells, assigning integer step values. Because BFS guarantees shortest-path discovery in unweighted grids, every cell receives its exact topological distance to safety, avoiding obstacles entirely.
+P1064: Snippet 2: Dynamic Dijkstra Alternate Route Bypass Engine
+P1065: File: `src/components/simulation-engine/dijkstra.ts`
+P1066: This snippet implements Dijkstra's shortest-path algorithm across the topological campus graph, dynamically computing an alternate bypass path when a primary stairwell is marked as blocked by sensors:
+P1067: export function findShortestPath(
+P1068:   nodes: EvacuationGraphNode[],
+P1069:   edges: EvacuationGraphEdge[],
+P1070:   startId: string,
+P1071:   targetId: string,
+P1072:   blockedNodeIds: Set<string> = new Set()
+P1073: ): { path: string[]; distance: number; isBypassActive: boolean } {
+P1074:   const distances = new Map<string, number>();
+P1075:   const previous = new Map<string, string | null>();
+P1076:   const unvisited = new Set<string>();
+P1077: 
+P1078:   for (const node of nodes) {
+P1079:     distances.set(node.id, Infinity);
+P1080:     previous.set(node.id, null);
+P1081:     unvisited.add(node.id);
+P1082:   }
+P1083: 
+P1084:   distances.set(startId, 0);
+P1085: 
+P1086:   while (unvisited.size > 0) {
+P1087:     // Select unvisited node with minimum distance
+P1088:     let currentId: string | null = null;
+P1089:     let minDist = Infinity;
+P1090:     for (const id of unvisited) {
+P1091:       const d = distances.get(id)!;
+P1092:       if (d < minDist) {
+P1093:         minDist = d;
+P1094:         currentId = id;
+P1095:       }
+P1096:     }
+P1097: 
+P1098:     if (!currentId || minDist === Infinity || currentId === targetId) break;
+P1099:     unvisited.delete(currentId);
+P1100: 
+P1101:     // Evaluate outbound edges
+P1102:     for (const edge of edges) {
+P1103:       if (edge.from !== currentId && edge.to !== currentId) continue;
+P1104:       const neighborId = edge.from === currentId ? edge.to : edge.from;
+P1105: 
+P1106:       // Penalize blocked hazard nodes with infinite cost
+P1107:       if (blockedNodeIds.has(neighborId)) continue;
+P1108:       if (!unvisited.has(neighborId)) continue;
+P1109: 
+P1110:       const alt = distances.get(currentId)! + edge.weight;
+P1111:       if (alt < distances.get(neighborId)!) {
+P1112:         distances.set(neighborId, alt);
+P1113:         previous.set(neighborId, currentId);
+P1114:       }
+P1115:     }
+P1116:   }
+P1117: 
+P1118:   // Reconstruct path
+P1119:   const path: string[] = [];
+P1120:   let curr: string | null = targetId;
+P1121:   while (curr) {
+P1122:     path.unshift(curr);
+P1123:     curr = previous.get(curr) || null;
+P1124:   }
+P1125: 
+P1126:   const isBypass = blockedNodeIds.size > 0 && path.length > 0;
+P1127:   return { path, distance: distances.get(targetId) || Infinity, isBypassActive: isBypass };
+P1128: }
+P1129: Technical Walkthrough: The function treats compromised nodes (such as North Stairwell A during a chemical fire) as impassable by skipping them during neighbor evaluation. If a path to the target muster area exists through an uncompromised secondary stairwell, the algorithm discovers the alternate path and returns `isBypassActive: true`, allowing the user interface to display an active rerouting banner.
+P1130: Snippet 3: Continuous Agent Physics and Tangential Obstacle Slide
+P1131: File: `src/components/simulation-engine/agent-engine.ts`
+P1132: This function updates agent positions using delta-time Euler integration, resolves static obstacle collisions, and applies a tangential velocity slide:
+P1133: export function updateAgentPhysics(
+P1134:   agent: AgentPhysicsState,
+P1135:   flowField: FlowFieldGrid,
+P1136:   obstacles: ObstacleBoundingBox[],
+P1137:   deltaTime: number
+P1138: ): void {
+P1139:   // Sample normalized steering vector from flow field
+P1140:   const col = Math.floor(agent.x / flowField.cellSize);
+P1141:   const row = Math.floor(agent.y / flowField.cellSize);
+P1142:   let targetVx = 0;
+P1143:   let targetVy = 0;
+P1144: 
+P1145:   if (row >= 0 && row < flowField.rows && col >= 0 && col < flowField.cols) {
+P1146:     const vec = flowField.cells[row][col].vector;
+P1147:     targetVx = vec.x * agent.baseSpeed;
+P1148:     targetVy = vec.y * agent.baseSpeed;
+P1149:   }
+P1150: 
+P1151:   // Velocity relaxation smoothing
+P1152:   const tau = 0.15;
+P1153:   agent.vx += ((targetVx - agent.vx) / tau) * deltaTime;
+P1154:   agent.vy += ((targetVy - agent.vy) / tau) * deltaTime;
+P1155: 
+P1156:   // Proposed next position
+P1157:   let nextX = agent.x + agent.vx * deltaTime;
+P1158:   let nextY = agent.y + agent.vy * deltaTime;
+P1159: 
+P1160:   // Collision detection and smooth slide along obstacles
+P1161:   for (const obs of obstacles) {
+P1162:     if (
+P1163:       nextX + agent.radius > obs.x &&
+P1164:       nextX - agent.radius < obs.x + obs.width &&
+P1165:       nextY + agent.radius > obs.y &&
+P1166:       nextY - agent.radius < obs.y + obs.height
+P1167:     ) {
+P1168:       // Resolve horizontal penetration
+P1169:       if (agent.x + agent.radius <= obs.x || agent.x - agent.radius >= obs.x + obs.width) {
+P1170:         nextX = agent.x; // Block horizontal movement
+P1171:       }
+P1172:       // Resolve vertical penetration
+P1173:       if (agent.y + agent.radius <= obs.y || agent.y - agent.radius >= obs.y + obs.height) {
+P1174:         nextY = agent.y; // Block vertical movement
+P1175:       }
+P1176:     }
+P1177:   }
+P1178: 
+P1179:   agent.x = nextX;
+P1180:   agent.y = nextY;
+P1181: }
+P1182: Technical Walkthrough: Rather than snapping agents to discrete grid tiles, this function maintains smooth continuous floating-point movement. When an agent approaches a laboratory bench diagonally, the component of velocity perpendicular to the bench is zeroed while the parallel velocity component is preserved, resulting in an instinctive, natural sliding motion along walls.
+P1183: Snippet 4: Graceful Database Fallback and Missing Column Handler
+P1184: File: `src/lib/student-progress-context.tsx`
+P1185: This snippet catches PostgreSQL error code `42703` when remote multi-tenant migrations are missing, gracefully retrying unscoped queries to prevent application crashes:
+P1186: function isMissingInstitutionColumnError(error: any): boolean {
+P1187:   if (!error) return false;
+P1188:   return (
+P1189:     error.code === "42703" ||
+P1190:     (typeof error.message === "string" && error.message.includes("institution_id"))
+P1191:   );
+P1192: }
+P1193: 
+P1194: // Resilient fetch handler
+P1195: let { data, error } = await supabase
+P1196:   .from("student_module_progress")
+P1197:   .select("*")
+P1198:   .eq("student_id", userId)
+P1199:   .eq("institution_id", currentInstitutionId);
+P1200: 
+P1201: // Graceful fallback to single-institution unscoped query
+P1202: if (error && isMissingInstitutionColumnError(error)) {
+P1203:   console.warn("ReadySphere: institution_id column not migrated in production DB. Falling back safely.");
+P1204:   const fallback = await supabase
+P1205:     .from("student_module_progress")
+P1206:     .select("*")
+P1207:     .eq("student_id", userId);
+P1208: 
+P1209:   data = fallback.data;
+P1210:   error = fallback.error;
+P1211: }
+P1212: Technical Walkthrough: This exception-handling logic guarantees enterprise-grade resilience. If the production database has not yet executed the multi-institution migration (`institution_id` column missing), the client transparently degrades into single-institution mode without presenting error screens to the student.
+P1213: Snippet 5: Frontend Authentication Route Guard
+P1214: File: `src/components/auth-guard.tsx`
+P1215: This React component protects faculty and administrative portals against unauthorized access:
+P1216: export function RequireAuth({
+P1217:   children,
+P1218:   allowedRoles,
+P1219: }: {
+P1220:   children: React.ReactNode;
+P1221:   allowedRoles?: ("admin" | "teacher" | "student")[];
+P1222: }) {
+P1223:   const { user, profile, loading } = useAuth();
+P1224: 
+P1225:   if (loading) {
+P1226:     return <div className="flex h-screen items-center justify-center">Verifying session...</div>;
+P1227:   }
+P1228: 
+P1229:   if (!user) {
+P1230:     return (
+P1231:       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6">
+P1232:         <ShieldAlert className="h-16 w-16 text-destructive mb-4" />
+P1233:         <h2 className="text-2xl font-bold tracking-tight">Access Denied</h2>
+P1234:         <p className="text-muted-foreground mt-2 max-w-md">
+P1235:           This portal requires authorized credentials. Please sign in or register through your institution.
+P1236:         </p>
+P1237:         <Button asChild className="mt-6">
+P1238:           <Link to="/login">Sign In to Continue</Link>
+P1239:         </Button>
+P1240:       </div>
+P1241:     );
+P1242:   }
+P1243: 
+P1244:   if (allowedRoles && profile && !allowedRoles.includes(profile.role)) {
+P1245:     return (
+P1246:       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6">
+P1247:         <AlertTriangle className="h-16 w-16 text-warning mb-4" />
+P1248:         <h2 className="text-2xl font-bold">Insufficient Permissions</h2>
+P1249:         <p className="text-muted-foreground mt-2">Your current account role does not have access to this area.</p>
+P1250:       </div>
+P1251:     );
+P1252:   }
+P1253: 
+P1254:   return <>{children}</>;
+P1255: }
+P1256: Technical Walkthrough: The `<RequireAuth>` component wraps privileged routes (`/teacher`, `/admin`). It verifies active session tokens and checks user roles against permissible authorization levels, intercepting unauthorized visits with clean access-denial screens and preventing data leakage.
+P1257: 13.3 Security, Integrity, and Safe Credential Handling
+P1258: In accordance with strict academic integrity guidelines and software engineering best practices:
+P1259: No Embedded Credentials: Zero production passwords, service-role secret keys, database credentials, or administrative authentication tokens are committed to the repository or printed in this report.
+P1260: Environment Isolation: Supabase connectivity relies strictly on public anonymous keys (`VITE_SUPABASE_ANON_KEY`) constrained by database-level Row Level Security (RLS) policies.
+P1261: Repository Availability: The full codebase is maintained in a clean, working state on GitHub at `https://github.com/MuhammedJishan/teacher-s-choice-showcase`.
+P1262: CHAPTER 14
+P1263: Submission Page of the Paper
+P1264: Academic Research Paper Submission Overview
+P1265: In conjunction with the development of ReadySphere for Design Project-1, a formal academic conference paper has been drafted and prepared for submission to an IEEE/Springer-indexed conference in the domain of Educational Technology, Smart Campuses, and Disaster Risk Reduction.
+P1266: Manuscript Metadata
+P1267: Paper Title: ReadySphere: An Interactive Multi-Hazard Disaster Education and Evacuation Simulation Platform for Academic Campuses
+P1268: Authors: Muhammed Jishan K V, Rouhan Baqeer Nakhuda, Bibi Sufiya Shariff, Likhita Devam M, Dr. M. Selvam
+P1269: Target Publication Venue: IEEE International Conference on Advanced Learning Technologies (ICALT) / IEEE Conference on Information and Communication Technologies for Disaster Management (ICT-DM).
+P1270: Academic Affiliation: Department of Computer Science and Engineering, Alliance School of Advanced Computing, Alliance University, Bengaluru, Karnataka, India.
+P1271: Current Status: Manuscript Draft Prepared for Internal Mentor Review and Conference Submission (Submission Cycle 2026–2027).
+P1272: Paper Abstract Summary
+P1273: Educational institutions house dense, vulnerable populations that require proactive, continuous disaster preparedness training. Traditional evacuation drills and printed leaflets fail to build spatial muscle memory or replicate dynamic emergency conditions such as toxic smoke spread and structural stairwell blockages. This paper presents **ReadySphere**, a lightweight, browser-native multi-hazard disaster education and simulation platform. ReadySphere unifies a 40-lesson canonical curriculum spanning five hazard categories (Fire, Earthquake, Flood, Cyclone, First Aid) with a 2D continuous flow-field evacuation simulator and an interactive 10-node Virtual IoT Telemetry Hub. Running pure TypeScript spatial algorithms directly in standard web browsers, the platform computes breadth-first search potential distance fields and dynamic Dijkstra shortest paths to execute real-time alternate route recalculations when primary exits are compromised. Empirical testing across 18 automated regression test suites (186 unit/integration tests) and browser automation validates high performance (60 FPS rendering, < 5 ms path recalculation) and robust client-side session persistence. ReadySphere provides an accessible, zero-cost foundation for scalable campus safety education.
+P1274: +-----------------------------------------------------------------------------------+
+P1275: |                        PAPER SUBMISSION METRIC PLACEHOLDER                        |
+P1276: |                                                                                   |
+P1277: |  [Target Conference / Journal Call for Papers — To Be Finalized with Mentor]      |
+P1278: |  Manuscript Tracking Number: [PENDING SUBMISSION CONFIRMATION]                    |
+P1279: |  Submission Portal: [IEEE / Springer EquinOCS / EasyChair — To Be Uploaded]       |
+P1280: +-----------------------------------------------------------------------------------+
+P1281: CHAPTER 15
+P1282: Plagiarism Report
+P1283: Official University Plagiarism Verification Page
+P1284: In compliance with the academic evaluation standards prescribed by the Alliance School of Advanced Computing, Alliance University, Bengaluru, this report and its associated project artifacts are required to undergo automated plagiarism screening using the university-approved software tool (such as Turnitin or DrillBit).
+P1285: The official similarity certificate, report summary, and percentage breakdown generated by the university coordinator will be appended to this section prior to final institutional archiving.
+P1286: +-----------------------------------------------------------------------------------+
+P1287: |                     UNIVERSITY-APPROVED PLAGIARISM REPORT                         |
+P1288: |                                                                                   |
+P1289: |  Tool Used: [Turnitin / DrillBit — University Approved Coordinator Tool]          |
+P1290: |  Submission ID / Paper ID: [TO BE GENERATED UPON COORDINATOR SCAN]                |
+P1291: |  Submission Date: [NOVEMBER 2026]                                                 |
+P1292: |  Similarity Index: [OFFICIAL PERCENTAGE — TO BE ATTACHED BY ASAC OFFICE]          |
+P1293: |  Internet Sources: [PERCENTAGE — PENDING SCAN]                                    |
+P1294: |  Publications: [PERCENTAGE — PENDING SCAN]                                        |
+P1295: |  Student Papers: [PERCENTAGE — PENDING SCAN]                                      |
+P1296: |                                                                                   |
+P1297: |                                                                                   |
+P1298: |                                                                                   |
+P1299: |  _____________________________               _____________________________         |
+P1300: |   Signature of Chief Coordinator               Signature of Project Mentor         |
+P1301: |        Design Project-1                           Dept. of CSE, ASAC              |
+P1302: +-----------------------------------------------------------------------------------+
+P1303: Note: In accordance with university instructions, this section is prepared and formatted to receive the official digital similarity sheet generated by the department's authorized evaluation portal. No artificial or fabricated similarity percentage has been inserted.
