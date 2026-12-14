@@ -2,8 +2,8 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { describe, test, expect, beforeAll, afterAll } from 'vitest';
 
 // Environment variables must be set before running the tests
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
+const SUPABASE_URL = process.env['NEXT_PUBLIC_SUPABASE_URL'] as string;
+const SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'] as string;
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   throw new Error('Both NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY env vars must be set');
@@ -29,9 +29,9 @@ async function createTestUser(email: string, password: string, metadata: any = {
 
 // Helper to delete a user by email (service role)
 async function deleteTestUserByEmail(email: string) {
-  const { data: users, error } = await admin.auth.admin.listUsers();
+  const { data, error } = await admin.auth.admin.listUsers();
   if (error) throw error;
-  const user = users?.find(u => u.email === email);
+  const user = data.users.find((candidate) => candidate.email === email);
   if (user) {
     const { error: delError } = await admin.auth.admin.deleteUser(user.id);
     if (delError) throw delError;
