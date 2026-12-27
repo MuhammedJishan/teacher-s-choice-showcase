@@ -1,5 +1,5 @@
 // Shared Multi-Hazard State for ReadySphere Campus Emergency & Disaster Safety System
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
 // Multi-Hazard Demonstration Scenarios & Simulated IoT Telemetry
 
 import { useState, useEffect } from "react";
@@ -30,10 +30,10 @@ export const SCENARIOS: Record<CampusScenarioKey, CampusScenario> = {
     key: "room-304",
     title: "Simulated Incident: Engineering Chemistry Lab (Demonstration Scenario)",
     location: "Room 304 · Awaiting campus verification of physical room mapping",
-    building: "Alliance University – Central Campus · Engineering Block (Demonstration Layout)",
+    building: "Acharya · Engineering Block (Demonstration Layout)",
     floor: "Floor 2 · Demonstration Blueprint",
     description:
-      "Simulated localized chemical solvent smoke condition for fire safety training at Alliance University – Central Campus. All building occupants initiate R.A.C.E. protocol. Note: CAD layout is an educational demonstration; physical campus blueprint mapping is awaiting campus verification.",
+      "Simulated localized chemical solvent smoke condition for fire safety training at Acharya. All building occupants initiate R.A.C.E. protocol. Note: CAD layout is an educational demonstration; physical campus blueprint mapping is awaiting campus verification.",
     riskLevel: "High Risk",
     smokePpm: 245,
     tempC: 43.5,
@@ -50,10 +50,10 @@ export const SCENARIOS: Record<CampusScenarioKey, CampusScenario> = {
     title: "Simulated Incident: Campus Dining Hall Kitchen Fire (Demonstration Scenario)",
     location: "Central Dining Hall Kitchen · Awaiting campus verification",
     building:
-      "Alliance University – Central Campus · Student Amenities Block (Demonstration Layout)",
+      "Acharya · Student Amenities Block (Demonstration Layout)",
     floor: "Ground Level",
     description:
-      "Simulated commercial cooking oil hazard demonstration for campus fire safety training at Alliance University – Central Campus. Occupants evacuate via designated perimeter exits to open grounds.",
+      "Simulated commercial cooking oil hazard demonstration for campus fire safety training at Acharya. Occupants evacuate via designated perimeter exits to open grounds.",
     riskLevel: "High Risk",
     smokePpm: 310,
     tempC: 51.2,
@@ -67,9 +67,9 @@ export const SCENARIOS: Record<CampusScenarioKey, CampusScenario> = {
   },
   normal: {
     key: "normal",
-    title: "Alliance University Campus Safety Monitor · All Zones Clear (Demonstration Mode)",
-    location: "Central Campus, Anekal, Bengaluru",
-    building: "Alliance University – Central Campus · All Academic Blocks",
+    title: "Acharya Campus Safety Monitor · All Zones Clear (Demonstration Mode)",
+    location: "Soladevanahalli, Bengaluru",
+    building: "Acharya · All Academic Blocks",
     floor: "All Levels",
     description:
       "All simulated environmental sensor telemetry reporting nominal baseline values. Physical campus hardware integration and sensor mapping: Awaiting campus verification.",

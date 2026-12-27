@@ -1,6 +1,6 @@
 // ReadySphere Multi-Hazard Educational Curriculum Data
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 4
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 4
 
 export type HazardCategorySlug = "fire" | "earthquake" | "flood" | "cyclone" | "general-safety";
 
@@ -405,7 +405,7 @@ export const ALL_CURRICULUM_LESSONS: CurriculumLesson[] = [
     ],
     sections: [
       {
-        heading: "Capstone Curriculum Synthesis",
+        heading: "Comprehensive Curriculum Synthesis",
         body: "This comprehensive evaluation tests your ability to make rapid, scientifically grounded life-safety decisions during institutional fire scenarios. Review all core principles before taking the certification quiz.",
       },
     ],
@@ -1096,7 +1096,7 @@ export const ALL_CURRICULUM_LESSONS: CurriculumLesson[] = [
     ],
     sections: [
       {
-        heading: "Capstone First-Aid Certification",
+        heading: "Comprehensive First-Aid Certification",
         body: "Complete this certification assessment in the General Emergency & First-Aid Centre to demonstrate comprehensive readiness for institutional and community emergencies.",
       },
     ],

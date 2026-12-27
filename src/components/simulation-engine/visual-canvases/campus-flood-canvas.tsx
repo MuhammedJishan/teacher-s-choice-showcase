@@ -28,6 +28,9 @@ interface CampusFloodCanvasProps {
   variant?: "exterior_culvert" | "basement_workshop" | undefined;
   machineryPowerIsolated?: boolean | undefined;
   firstFloorReached?: boolean | undefined;
+  buildingName?: string | undefined;
+  targetRoomName?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function CampusFloodCanvas({
@@ -42,6 +45,9 @@ export function CampusFloodCanvas({
   variant = "exterior_culvert",
   machineryPowerIsolated = false,
   firstFloorReached = false,
+  buildingName = "Building Flood Response",
+  targetRoomName,
+  compactUnifiedMode = false,
 }: CampusFloodCanvasProps) {
   // Flood hazard severity
   const isFloodCritical = waterLevelCm > 80;
@@ -66,7 +72,7 @@ export function CampusFloodCanvas({
           <div className="flex items-center gap-2">
             <Waves className="size-4 text-cyan-400 animate-pulse" />
             <span className="font-semibold text-sm text-slate-100">
-              Engineering Basement Workshop · Sub-Level B1 Vertical Egress
+              {buildingName} · Sub-Level B1 Vertical Egress
             </span>
             <span className="text-[11px] font-mono text-slate-400">[IOT-US-BASE Telemetry]</span>
           </div>
@@ -96,9 +102,37 @@ export function CampusFloodCanvas({
           </div>
         </div>
 
-        {/* Subterranean Workshop -> 1st Floor Dry Corridor Cross-Section */}
-        <div className="relative w-full bg-slate-950 p-2 sm:p-4">
-          <svg viewBox="0 0 920 480" className="w-full h-auto min-h-[360px] max-h-[500px]">
+        {/* Subterranean Workshop Controls */}
+        <div className="relative w-full bg-slate-950 p-3">
+          {compactUnifiedMode ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => onObjectClick("machinery_breaker")}
+                data-testid="interactive-machinery-breaker"
+                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                  machineryPowerIsolated
+                    ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                    : "border-red-500/70 bg-red-950/50 text-red-200"
+                }`}
+              >
+                3-Phase Breaker: {machineryPowerIsolated ? "Off ✓" : "Live ⚡"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onObjectClick("first_floor_corridor")}
+                data-testid="interactive-first-floor-corridor"
+                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                  firstFloorReached
+                    ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                    : "border-cyan-500/60 bg-slate-900 text-cyan-200"
+                }`}
+              >
+                {targetRoomName ?? "1st Floor Dry Corridor"}: {firstFloorReached ? "Reached ✓" : "Ascend"}
+              </button>
+            </div>
+          ) : (
+            <svg viewBox="0 0 920 480" className="w-full h-auto min-h-[360px] max-h-[500px]">
             <defs>
               <linearGradient id="basement-water-grad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#0284c7" stopOpacity="0.72" />
@@ -306,7 +340,8 @@ export function CampusFloodCanvas({
               strokeWidth="3"
               pointerEvents="none"
             />
-          </svg>
+            </svg>
+          )}
         </div>
 
         {/* Action Footer */}
@@ -385,9 +420,61 @@ export function CampusFloodCanvas({
         </div>
       </div>
 
-      {/* SVG Elevation Cross-Section Canvas */}
-      <div className="relative w-full bg-slate-950 p-2 sm:p-4">
-        <svg viewBox="0 0 920 480" className="w-full h-auto min-h-[360px] max-h-[500px]">
+      {/* Exterior Flood Controls */}
+      <div className="relative w-full bg-slate-950 p-3">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("sandbags")}
+              data-testid="interactive-sandbags"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                sandbagsDeployed
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-amber-500/70 bg-amber-950/40 text-amber-200"
+              }`}
+            >
+              Sandbag Barrier: {sandbagsDeployed ? "Deployed ✓" : "Deploy"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("storm_drain")}
+              data-testid="interactive-storm-drain"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                drainCleared
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Storm Drain Grate: {drainCleared ? "Cleared ✓" : "Blocked"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("basement_power")}
+              data-testid="interactive-basement-power"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                basementPowerIsolated
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-red-500/70 bg-red-950/50 text-red-200"
+              }`}
+            >
+              Basement Panel: {basementPowerIsolated ? "Cut Off ✓" : "Energized"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("refuge_zone")}
+              data-testid="interactive-refuge-zone"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                studentAtRefuge
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-cyan-500/60 bg-slate-900 text-cyan-200"
+              }`}
+            >
+              {targetRoomName ?? "Upper Refuge Floor"}: {studentAtRefuge ? "Reached ✓" : "Standby"}
+            </button>
+          </div>
+        ) : (
+          <svg viewBox="0 0 920 480" className="w-full h-auto min-h-[360px] max-h-[500px]">
           <defs>
             <linearGradient id="water-gradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#0284c7" stopOpacity="0.75" />
@@ -637,7 +724,8 @@ export function CampusFloodCanvas({
               STAIRS ▲
             </text>
           </g>
-        </svg>
+          </svg>
+        )}
       </div>
 
       {/* Action Footer */}

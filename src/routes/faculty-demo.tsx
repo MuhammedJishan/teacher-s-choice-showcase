@@ -152,7 +152,7 @@ function FacultyDemoPage() {
       s.progress,
       s.score,
       s.status,
-      `"Alliance University – Central Campus"`,
+      `"Acharya – Central Campus"`,
     ]);
     const csvContent =
       "data:text/csv;charset=utf-8," +
@@ -230,7 +230,7 @@ function FacultyDemoPage() {
                   Faculty Demonstration Portal
                 </span>
                 <span className="text-xs font-semibold text-slate-600">
-                  Alliance University · Department of Computer Science & Engineering
+                  Acharya · Department of Computer Science & Engineering
                 </span>
               </div>
             </div>
@@ -986,7 +986,7 @@ function FacultyDemoPage() {
                     <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
                       <div>
                         <p className="font-semibold text-slate-900">
-                          Alliance University Central Campus
+                          Acharya Central Campus
                         </p>
                         <p className="text-slate-500 text-[11px]">Anekal, Bengaluru, Karnataka</p>
                       </div>
@@ -1042,7 +1042,7 @@ function FacultyDemoPage() {
             <PageHeader
               eyebrow="Hardware Telemetry Hub"
               title="Virtual IoT Sensors & Campus Floor Plan"
-              description="Interact with the 10 virtual IoT detector nodes, adjust smoke and temperature telemetry, and observe dynamic alarm zones across Alliance University CAD layouts."
+              description="Interact with the 10 virtual IoT detector nodes, adjust smoke and temperature telemetry, and observe dynamic alarm zones across Acharya CAD layouts."
             />
 
             {/* Embedded Unified IoT Hub */}

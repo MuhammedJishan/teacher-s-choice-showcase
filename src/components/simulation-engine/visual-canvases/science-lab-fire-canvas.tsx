@@ -56,6 +56,7 @@ interface ScienceLabFireCanvasProps {
   sportsFieldMustered?: boolean | undefined;
   smokeSensorId?: string | undefined;
   tempSensorId?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function ScienceLabFireCanvas({
@@ -84,6 +85,7 @@ export function ScienceLabFireCanvas({
   sportsFieldMustered = false,
   smokeSensorId = "IOT-MQ2-304",
   tempSensorId = "IOT-DHT22-304",
+  compactUnifiedMode = false,
 }: ScienceLabFireCanvasProps) {
   // Determine hazard level for visual effects
   const isSmokeCritical = smokePpm > 180;
@@ -154,20 +156,48 @@ export function ScienceLabFireCanvas({
             <div className="flex items-center gap-1.5">
               <AlertTriangle className="size-3.5 text-amber-400 shrink-0" />
               <span>
-                Academic Block Room 101 demonstration layout · Seal windows/door and verify Sports
-                Field roll call.
+                {buildingName} · {startingRoom} demonstration layout · Seal windows/door and verify{" "}
+                {musterPointName} roll call.
               </span>
             </div>
             <span className="font-mono text-[10px] text-amber-400/70 hidden md:inline">
-              [ROOM 101 EGRESS]
+              [{startingRoom.toUpperCase()} EGRESS]
             </span>
           </div>
         )}
 
-        <svg
-          viewBox="0 0 1000 540"
-          className="w-full h-auto min-h-[380px] max-h-[540px] bg-slate-950"
-        >
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-950 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("classroom_windows_door")}
+              data-testid="interactive-seal-room"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                roomSealed
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-amber-500/70 bg-amber-950/40 text-amber-200"
+              }`}
+            >
+              Seal Classroom Door &amp; Windows: {roomSealed ? "Sealed ✓" : "Open"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("sports_field_muster")}
+              data-testid="interactive-sports-field-muster"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                sportsFieldMustered
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-blue-500/60 bg-slate-900 text-blue-200"
+              }`}
+            >
+              Assembly Muster Zone ({musterPointName}): {sportsFieldMustered ? "Verified ✓" : "Pending"}
+            </button>
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 1000 540"
+            className="w-full h-auto min-h-[380px] max-h-[540px] bg-slate-950"
+          >
           <defs>
             <pattern id="room101-tile" width="40" height="40" patternUnits="userSpaceOnUse">
               <rect width="40" height="40" fill="#0f172a" />
@@ -379,16 +409,17 @@ export function ScienceLabFireCanvas({
               {sportsFieldMustered ? "OK" : "GO"}
             </text>
           </g>
-        </svg>
+          </svg>
+        )}
 
         {/* Action Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/90 px-4 py-2.5 text-xs text-slate-300">
           <span>
             {sportsFieldMustered
-              ? "Room 101 sealed and cohort roll call verified at the Sports Field."
+              ? `${startingRoom} sealed and cohort roll call verified at ${musterPointName}.`
               : roomSealed
-                ? "Room 101 windows & door sealed. Lead cohort to Sports Field Muster Zone for roll call."
-                : "Close Room 101 windows and corridor door first, then assemble at Sports Field."}
+                ? `${startingRoom} windows & door sealed. Lead cohort to ${musterPointName} for roll call.`
+                : `Close ${startingRoom} windows and corridor door first, then assemble at ${musterPointName}.`}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -504,11 +535,119 @@ export function ScienceLabFireCanvas({
         </div>
       )}
 
-      {/* Interactive 2D Digital Twin SVG Canvas */}
-      <svg
-        viewBox="0 0 1000 540"
-        className="w-full h-auto min-h-[400px] max-h-[580px] bg-slate-950"
-      >
+      {/* Compact Fire Hazard & Lab Response Controls (Unified) or Standalone SVG */}
+      {compactUnifiedMode ? (
+        <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-950 text-xs">
+          <button
+            type="button"
+            onClick={() => onObjectClick("solvent_burner")}
+            data-testid="interactive-solvent-burner"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              burnerIsolated
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-red-500/70 bg-red-950/50 text-red-200"
+            }`}
+          >
+            {burnerIsolated ? "✓ Gas Supply Isolated" : "⚠ Active Ignition Hazard"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onObjectClick("fume_hood")}
+            data-testid="interactive-fume-hood"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              fumeHoodOn
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-slate-700 bg-slate-900 text-slate-200"
+            }`}
+          >
+            {fumeHoodOn ? "FAN RUNNING" : "Fume Hood: Off"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onObjectClick("fire_extinguisher")}
+            data-testid="interactive-extinguisher"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              extinguisherReady
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-slate-700 bg-slate-900 text-slate-200"
+            }`}
+          >
+            PASS Extinguisher: {extinguisherReady ? "Ready ✓" : "Check Pin"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onObjectClick("lab_door")}
+            data-testid="interactive-lab-door"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              doorClosed
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-amber-500/70 bg-amber-950/40 text-amber-200"
+            }`}
+          >
+            Fire Door: {doorClosed ? "Closed ✓" : "Open"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onObjectClick("corridor_mcp")}
+            data-testid="interactive-corridor-mcp"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              mcpActive
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-slate-700 bg-slate-900 text-slate-200"
+            }`}
+          >
+            Corridor MCP: {mcpActive ? "Pulled ✓" : "Pull Alarm"}
+          </button>
+          {onToggleStairwellABlock && (
+            <>
+              <button
+                type="button"
+                onClick={onToggleStairwellABlock}
+                data-testid="interactive-stairwell-a"
+                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                  stairwellABlocked
+                    ? "border-red-500/70 bg-red-950/50 text-red-200"
+                    : "border-slate-700 bg-slate-900 text-slate-200"
+                }`}
+              >
+                {stairwellABlocked ? "BLOCKED ⚠" : "PRIMARY (CLEAR)"}
+              </button>
+              {stairwellABlocked && (
+                <>
+                  <span className="rounded bg-red-950/70 border border-red-700 px-2 py-0.5 text-red-300 font-bold">
+                    HEAVY SMOKE
+                  </span>
+                  <span className="rounded bg-emerald-950/70 border border-emerald-700 px-2 py-0.5 text-emerald-300 font-bold">
+                    ACTIVE BYPASS ✓
+                  </span>
+                </>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => onObjectClick("muster_point")}
+            data-testid="interactive-muster-point"
+            className={`rounded-lg border px-2.5 py-1 font-semibold ${
+              studentEvacuated
+                ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                : "border-blue-500/60 bg-slate-900 text-blue-200"
+            }`}
+          >
+            {musterPointName}: {studentEvacuated ? "Evacuated ✓" : "Assemble Cohort"}
+          </button>
+          <span
+            data-testid="student-avatar"
+            className="rounded-full border border-blue-500/50 bg-blue-950/60 px-2.5 py-0.5 text-blue-200 font-semibold"
+          >
+            You ({studentEvacuated ? "At Assembly Point" : doorClosed ? "Corridor Egress" : startingRoom})
+          </span>
+        </div>
+      ) : (
+        <svg
+          viewBox="0 0 1000 540"
+          className="w-full h-auto min-h-[400px] max-h-[580px] bg-slate-950"
+        >
         <defs>
           {/* Lab Floor Tile */}
           <pattern id="lab-tile" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -1214,6 +1353,7 @@ export function ScienceLabFireCanvas({
           </g>
         )}
       </svg>
+      )}
 
       {/* Bottom Interactive Legend / Status Helper */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/90 px-4 py-2.5 text-xs text-slate-400">

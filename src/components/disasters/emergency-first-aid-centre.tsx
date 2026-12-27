@@ -1,6 +1,6 @@
 // ReadySphere Interactive General Emergency Preparedness & First-Aid Learning Centre
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 3
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 3
 
 import React, { useState } from "react";
 import {
@@ -536,7 +536,7 @@ STATUS: Transmitted to Simulated Campus Emergency Desk & First-Aid Node.`;
             General Emergency Preparedness & First-Aid Centre
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
-            Alliance University Central Campus · Master the foundational "Check, Call, Care"
+            Acharya Central Campus · Master the foundational "Check, Call, Care"
             first-aid protocol, 5-point dispatch reporting, and virtual IoT egress door supervision.
           </p>
         </div>

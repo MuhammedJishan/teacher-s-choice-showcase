@@ -1,6 +1,6 @@
 // ReadySphere Interactive Campus Floor Plan & Virtual IoT Sensor Overlay
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 5
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 5
 
 import { useState, useMemo } from "react";
 import {
@@ -699,7 +699,7 @@ export function SchoolFloorPlan({
               DEMONSTRATION LAYOUT
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Alliance University – Central Campus · Engineering Block (Demonstration CAD Layout)
+              Acharya – Central Campus · Engineering Block (Demonstration CAD Layout)
             </span>
           </div>
           <h3 className="mt-1 text-lg sm:text-xl font-bold text-slate-900">
@@ -756,7 +756,7 @@ export function SchoolFloorPlan({
         <Info className="size-4 shrink-0 text-amber-600 mt-0.5" />
         <div className="leading-relaxed">
           <b>Educational Demonstration CAD Layout & Telemetry:</b> Awaiting campus verification for
-          verified architectural blueprints of Alliance University – Central Campus. Room numbers,
+          verified architectural blueprints of Acharya – Central Campus. Room numbers,
           floor geometry, muster pathways, and sensor mounting coordinates are simulated for
           multi-hazard disaster preparedness education.
         </div>

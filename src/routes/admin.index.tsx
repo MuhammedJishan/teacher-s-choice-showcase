@@ -1,32 +1,42 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Building2,
   MapPin,
   Users,
   ShieldCheck,
-  ShieldAlert,
   Clock,
   Plus,
   CheckCircle2,
   AlertTriangle,
   UserPlus,
-  Layers,
   Activity,
   ArrowRight,
-  Info,
   School,
   Lock,
+  Loader2,
+  RefreshCw,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { StatCard, Panel } from "@/components/ui-kit";
 import { toast } from "sonner";
-import type {
-  Campus,
-  InstitutionMembership,
-  InstitutionRole,
-  MembershipStatus,
-} from "@/lib/supabase";
+import { AdminBuildingConfigurator } from "@/components/admin/AdminBuildingConfigurator";
+import { PlatformInstitutionReviewPanel } from "@/components/admin/PlatformInstitutionReviewPanel";
+import {
+  canAdministerTenantInstitution,
+  createCampusForTenant,
+  isAssignableTenantId,
+  listCampusesForTenant,
+  type TenantAuthContext,
+} from "@/lib/egress/building-repository";
+import {
+  inviteInstitutionMemberByEmail,
+  listInstitutionMembersForAdmin,
+  reviewInstitutionMembership,
+  type InstitutionalMemberRecord,
+} from "@/lib/egress/membership-repository";
+import type { Campus } from "@/lib/supabase";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -49,157 +59,245 @@ interface LocalCampus {
   isPrimary: boolean;
 }
 
-interface LocalMember {
-  id: string;
-  fullName: string;
-  email: string;
-  role: InstitutionRole;
-  status: MembershipStatus;
-  joinedAt: string;
-}
-
-function AdminDashboard() {
-  const { user, profile, activeInstitution, activeCampus, memberships } = useAuth();
+export function AdminDashboard() {
+  const { user, activeInstitution, activeCampus, memberships, isPlatformAdmin } = useAuth();
 
   const [activeTab, setActiveTab] = useState<
-    "campuses" | "members" | "infrastructure" | "summaries"
+    "campuses" | "members" | "infrastructure" | "summaries" | "platform"
   >("campuses");
 
-  // Local state for campuses management (demonstration/staging compliant)
-  const [campusesList, setCampusesList] = useState<LocalCampus[]>([
-    {
-      id: "c-001",
-      name: activeCampus.name || "Central Campus",
-      address:
-        activeCampus.address || `${activeInstitution.city}, ${activeInstitution.state_region}`,
-      isPrimary: true,
-    },
-    {
-      id: "c-002",
-      name: "North Engineering Block",
-      address: "Phase II Tech Enclave",
-      isPrimary: false,
-    },
-  ]);
+  const tenantAuthCtx: TenantAuthContext = useMemo(
+    () => ({
+      userId: user?.id ?? null,
+      institutionId: activeInstitution?.id ?? null,
+      campusId: activeCampus?.id ?? null,
+      institutionName: activeInstitution?.name,
+      campusName: activeCampus?.name,
+      institutionVerificationStatus: activeInstitution?.verification_status,
+      memberships,
+      isPlatformAdmin,
+    }),
+    [user?.id, activeInstitution, activeCampus, memberships, isPlatformAdmin],
+  );
+
+  const [dbCampuses, setDbCampuses] = useState<Campus[]>([]);
+  const [campusesList, setCampusesList] = useState<LocalCampus[]>(() =>
+    activeCampus?.id && isAssignableTenantId(activeInstitution?.id)
+      ? [
+          {
+            id: activeCampus.id,
+            name: activeCampus.name,
+            address:
+              activeCampus.address || `${activeInstitution.city}, ${activeInstitution.state_region}`,
+            isPrimary: true,
+          },
+        ]
+      : [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user || !isAssignableTenantId(activeInstitution?.id)) {
+      setDbCampuses([]);
+      setCampusesList([]);
+      return;
+    }
+    void listCampusesForTenant(tenantAuthCtx).then((resp) => {
+      if (cancelled || !resp.ok || !resp.data) return;
+      setDbCampuses(resp.data);
+      setCampusesList(
+        resp.data.map((c, idx) => ({
+          id: c.id,
+          name: c.name,
+          address: c.address || `${activeInstitution.city}, ${activeInstitution.state_region}`,
+          isPrimary: c.id === activeCampus?.id || idx === 0,
+        })),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activeInstitution, activeCampus?.id, tenantAuthCtx]);
 
   const [newCampusName, setNewCampusName] = useState("");
   const [newCampusAddress, setNewCampusAddress] = useState("");
 
-  // Local state for institutional memberships
-  const [membersRoster, setMembersRoster] = useState<LocalMember[]>([
-    {
-      id: "m-001",
-      fullName: profile?.full_name || "Safety Administrator",
-      email: user?.email || "registrar@institution.edu",
-      role: "institution_admin",
-      status: "active",
-      joinedAt: "2026-10-15",
-    },
-    {
-      id: "m-002",
-      fullName: "Dr. Ramesh Kulkarni",
-      email: "faculty.firesafety@institution.edu",
-      role: "teacher",
-      status: "active",
-      joinedAt: "2026-10-18",
-    },
-    {
-      id: "m-003",
-      fullName: "Prof. Sarah Jenkins",
-      email: "faculty.earthquake@institution.edu",
-      role: "teacher",
-      status: "active",
-      joinedAt: "2026-10-20",
-    },
-    {
-      id: "m-004",
-      fullName: "Aarav Sharma",
-      email: "aarav.sharma@student.institution.edu",
-      role: "student",
-      status: "active",
-      joinedAt: "2026-10-25",
-    },
-    {
-      id: "m-005",
-      fullName: "Priya Patel",
-      email: "priya.patel@student.institution.edu",
-      role: "student",
-      status: "active",
-      joinedAt: "2026-10-26",
-    },
-  ]);
+  // Supabase-backed institutional membership roster & review state
+  const [membersRoster, setMembersRoster] = useState<InstitutionalMemberRecord[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState<string | null>(null);
+  const [membersStatusMsg, setMembersStatusMsg] = useState<string | null>(null);
+  const [actingMembershipId, setActingMembershipId] = useState<string | null>(null);
 
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteName, setInviteName] = useState("");
-  const [inviteRole, setInviteRole] = useState<"teacher" | "student">("teacher");
+  const [inviteRole, setInviteRole] = useState<"teacher" | "student">("student");
+  const [inviteCampusId, setInviteCampusId] = useState<string>("");
 
-  // Handle adding a new campus
-  const handleAddCampus = (e: React.FormEvent) => {
+  const loadMembersRoster = useCallback(async () => {
+    if (!user || !isAssignableTenantId(activeInstitution?.id)) {
+      setMembersRoster([]);
+      setMembersError(null);
+      return;
+    }
+    setMembersLoading(true);
+    setMembersError(null);
+    const resp = await listInstitutionMembersForAdmin(tenantAuthCtx, activeInstitution.id);
+    setMembersLoading(false);
+    if (!resp.ok || !resp.data) {
+      setMembersError(resp.error ?? "Unable to fetch institutional membership roster.");
+      return;
+    }
+    setMembersRoster(resp.data);
+  }, [user, activeInstitution?.id, tenantAuthCtx]);
+
+  useEffect(() => {
+    void loadMembersRoster();
+  }, [loadMembersRoster]);
+
+  useEffect(() => {
+    if (!inviteCampusId && campusesList.length > 0 && campusesList[0]?.id) {
+      setInviteCampusId(campusesList[0].id);
+    }
+  }, [campusesList, inviteCampusId]);
+
+  // Handle adding a new campus (persists via PostgreSQL repository when verified tenant admin)
+  const handleAddCampus = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCampusName.trim()) {
       toast.error("Please enter a campus name.");
       return;
     }
-    const created: LocalCampus = {
-      id: `c-${Date.now().toString().slice(-4)}`,
+
+    if (!user || !isAssignableTenantId(activeInstitution.id)) {
+      toast.error("Sign in as an authorized institution administrator to register campuses.");
+      return;
+    }
+
+    const adminPerm = canAdministerTenantInstitution(tenantAuthCtx, activeInstitution.id);
+    if (!adminPerm.allowed) {
+      toast.error(adminPerm.reason ?? "Administrative write denied.");
+      return;
+    }
+
+    const dbResult = await createCampusForTenant(tenantAuthCtx, {
       name: newCampusName.trim(),
       address:
         newCampusAddress.trim() || `${activeInstitution.city}, ${activeInstitution.state_region}`,
-      isPrimary: false,
-    };
-    setCampusesList((prev) => [...prev, created]);
-    setNewCampusName("");
-    setNewCampusAddress("");
-    toast.success(`Campus "${created.name}" registered successfully.`);
-  };
-
-  // Handle inviting / assigning a member
-  const handleInviteMember = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteEmail.trim() || !inviteEmail.includes("@")) {
-      toast.error("Please enter a valid institutional email address.");
+    });
+    if (dbResult.ok && dbResult.data) {
+      const savedCampus = dbResult.data;
+      setDbCampuses((prev) => [...prev, savedCampus]);
+      setCampusesList((prev) => [
+        ...prev,
+        {
+          id: savedCampus.id,
+          name: savedCampus.name,
+          address:
+            savedCampus.address || `${activeInstitution.city}, ${activeInstitution.state_region}`,
+          isPrimary: false,
+        },
+      ]);
+      setNewCampusName("");
+      setNewCampusAddress("");
+      toast.success(`Campus "${savedCampus.name}" saved to Supabase database.`);
       return;
     }
-    const newMember: LocalMember = {
-      id: `m-${Date.now().toString().slice(-4)}`,
-      fullName: inviteName.trim() || inviteEmail.split("@")[0]!,
-      email: inviteEmail.trim().toLowerCase(),
-      role: inviteRole,
-      status: "active",
-      joinedAt: new Date().toISOString().split("T")[0]!,
-    };
-    setMembersRoster((prev) => [...prev, newMember]);
-    setInviteEmail("");
-    setInviteName("");
-    toast.success(
-      `${inviteRole === "teacher" ? "Faculty member" : "Student"} ${newMember.fullName} assigned to institution.`,
-    );
+    toast.error(dbResult.error ?? "Failed to create campus in database.");
   };
 
-  // Toggle member status (active <-> suspended)
-  const toggleMemberStatus = (id: string) => {
-    setMembersRoster((prev) =>
-      prev.map((m) => {
-        if (m.id === id) {
-          if (m.role === "institution_admin") {
-            toast.error("Primary institution administrator cannot be suspended.");
-            return m;
-          }
-          const nextStatus: MembershipStatus = m.status === "active" ? "suspended" : "active";
-          toast.info(`Membership for ${m.fullName} updated to ${nextStatus}.`);
-          return { ...m, status: nextStatus };
-        }
-        return m;
-      }),
-    );
+  // Provision existing registered ReadySphere user into this institution via Supabase RPC
+  const handleInviteMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMembersError(null);
+    setMembersStatusMsg(null);
+    if (!user || !isAssignableTenantId(activeInstitution.id)) {
+      setMembersError("Authenticated institution administrator session required.");
+      return;
+    }
+    if (!inviteEmail.trim() || !inviteEmail.includes("@")) {
+      setMembersError("Please enter a valid institutional email address.");
+      return;
+    }
+
+    setActingMembershipId("invite-form");
+    const resp = await inviteInstitutionMemberByEmail(tenantAuthCtx, {
+      institutionId: activeInstitution.id,
+      email: inviteEmail.trim().toLowerCase(),
+      role: inviteRole,
+      campusId: inviteCampusId || null,
+    });
+    setActingMembershipId(null);
+
+    if (!resp.ok) {
+      const msg = resp.error ?? "Unable to provision member.";
+      setMembersError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const okMsg = `Provisioned ${inviteEmail.trim().toLowerCase()} as ${inviteRole} in ${activeInstitution.name}.`;
+    setInviteEmail("");
+    setMembersStatusMsg(okMsg);
+    toast.success(okMsg);
+    await loadMembersRoster();
+  };
+
+  const handleMembershipAction = async (
+    member: InstitutionalMemberRecord,
+    nextStatus: "active" | "rejected" | "suspended",
+  ) => {
+    setMembersError(null);
+    setMembersStatusMsg(null);
+    if (member.userId === user?.id && member.role === "institution_admin" && nextStatus !== "active") {
+      const msg = "Primary institution administrator cannot suspend or reject themselves.";
+      setMembersError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setActingMembershipId(member.membershipId);
+    const resp = await reviewInstitutionMembership(tenantAuthCtx, {
+      membershipId: member.membershipId,
+      institutionId: activeInstitution.id,
+      nextStatus,
+      campusId: member.campusId ?? (inviteCampusId || null),
+    });
+    setActingMembershipId(null);
+
+    if (!resp.ok) {
+      const msg = resp.error ?? "Unable to update membership in Supabase.";
+      setMembersError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const actionVerb =
+      nextStatus === "active"
+        ? member.status === "suspended"
+          ? "Reactivated"
+          : "Approved"
+        : nextStatus === "rejected"
+          ? "Rejected"
+          : "Suspended";
+    const okMsg = `${actionVerb} ${member.fullName} (${member.role}) — refreshed from Supabase.`;
+    setMembersStatusMsg(okMsg);
+    toast.success(okMsg);
+    await loadMembersRoster();
   };
 
   const isVerified = activeInstitution.verification_status === "verified";
   const isPending = activeInstitution.verification_status === "pending";
 
   const totalMembers = membersRoster.length;
-  const facultyCount = membersRoster.filter((m) => m.role === "teacher").length;
-  const studentCount = membersRoster.filter((m) => m.role === "student").length;
+  const pendingCount = membersRoster.filter(
+    (m) => m.status === "pending" || m.status === "invited",
+  ).length;
+  const facultyCount = membersRoster.filter(
+    (m) => m.role === "teacher" && m.status === "active",
+  ).length;
+  const studentCount = membersRoster.filter(
+    (m) => m.role === "student" && m.status === "active",
+  ).length;
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
@@ -318,6 +416,7 @@ function AdminDashboard() {
         <button
           type="button"
           onClick={() => setActiveTab("members")}
+          data-testid="admin-tab-members"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === "members"
               ? "bg-purple-700 text-white shadow-xs"
@@ -325,12 +424,16 @@ function AdminDashboard() {
           }`}
         >
           <Users className="size-3.5" />
-          <span>Institutional Members ({totalMembers})</span>
+          <span>
+            Institutional Members ({totalMembers})
+            {pendingCount > 0 ? ` · ${pendingCount} Pending` : ""}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("infrastructure")}
+          data-testid="admin-tab-infrastructure"
           className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === "infrastructure"
               ? "bg-purple-700 text-white shadow-xs"
@@ -353,6 +456,22 @@ function AdminDashboard() {
           <Activity className="size-3.5" />
           <span>Institution Summaries</span>
         </button>
+
+        {isPlatformAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("platform")}
+            data-testid="admin-tab-platform"
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "platform"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-300"
+            }`}
+          >
+            <ShieldCheck className="size-3.5" />
+            <span>Platform Verification</span>
+          </button>
+        )}
       </div>
 
       {/* TAB 1: Campuses Management */}
@@ -363,31 +482,38 @@ function AdminDashboard() {
               Campus sites attached to this educational institution
             </p>
             <div className="divide-y divide-slate-100">
-              {campusesList.map((campus) => (
-                <div key={campus.id} className="py-3.5 flex items-center justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="grid size-10 place-items-center rounded-xl bg-purple-50 text-purple-700 border border-purple-200/80 mt-0.5">
-                      <MapPin className="size-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-slate-900 text-xs sm:text-sm">
-                          {campus.name}
-                        </h4>
-                        {campus.isPrimary && (
-                          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
-                            Primary Campus
-                          </span>
-                        )}
+              {campusesList.length === 0 ? (
+                <p className="py-4 text-xs text-slate-500">
+                  No campuses loaded for {activeInstitution.name} yet. Use the form to register
+                  your institution&apos;s first campus.
+                </p>
+              ) : (
+                campusesList.map((campus) => (
+                  <div key={campus.id} className="py-3.5 flex items-center justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="grid size-10 place-items-center rounded-xl bg-purple-50 text-purple-700 border border-purple-200/80 mt-0.5">
+                        <MapPin className="size-5" />
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{campus.address}</p>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-bold text-slate-900 text-xs sm:text-sm">
+                            {campus.name}
+                          </h4>
+                          {campus.isPrimary && (
+                            <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                              Primary Campus
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{campus.address}</p>
+                      </div>
                     </div>
+                    <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60 font-semibold">
+                      Active
+                    </span>
                   </div>
-                  <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60 font-semibold">
-                    Active
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </Panel>
 
@@ -441,98 +567,201 @@ function AdminDashboard() {
         </div>
       )}
 
-      {/* TAB 2: Institutional Memberships & Faculty Access */}
+      {/* TAB 2: Supabase-Backed Institutional Memberships & Pending Approvals */}
       {activeTab === "members" && (
-        <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-          <Panel title="Institutional Membership Roster">
+        <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]" data-testid="admin-members-panel">
+          <Panel
+            title="Institutional Membership Roster"
+            action={
+              <button
+                type="button"
+                onClick={() => void loadMembersRoster()}
+                disabled={membersLoading}
+                data-testid="admin-refresh-members-btn"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <RefreshCw className={`size-3 ${membersLoading ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            }
+          >
             <p className="text-xs text-slate-500 mb-3">
-              Verified students, faculty, and administrative staff
+              Live Supabase <code className="font-mono">institution_memberships</code> for{" "}
+              <strong>{activeInstitution.name}</strong> (pending requests, students, faculty, and
+              administrators)
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 font-mono text-[10px] uppercase">
-                    <th className="pb-2">Name & Email</th>
-                    <th className="pb-2">Role</th>
-                    <th className="pb-2">Status</th>
-                    <th className="pb-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {membersRoster.map((member) => (
-                    <tr key={member.id} className="py-2.5">
-                      <td className="py-3">
-                        <p className="font-bold text-slate-900">{member.fullName}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">{member.email}</p>
-                      </td>
-                      <td className="py-3">
-                        <span
-                          className={`capitalize font-semibold px-2 py-0.5 rounded text-[10px] ${
-                            member.role === "institution_admin"
-                              ? "bg-purple-100 text-purple-800"
-                              : member.role === "teacher"
-                                ? "bg-indigo-100 text-indigo-800"
-                                : "bg-blue-100 text-blue-800"
-                          }`}
-                        >
-                          {member.role.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded text-[10px] ${
-                            member.status === "active"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {member.status}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        {member.role !== "institution_admin" && (
-                          <button
-                            type="button"
-                            onClick={() => toggleMemberStatus(member.id)}
-                            className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 underline cursor-pointer"
-                          >
-                            {member.status === "active" ? "Suspend" : "Reactivate"}
-                          </button>
-                        )}
-                      </td>
+
+            {membersError && (
+              <div
+                className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900"
+                data-testid="admin-members-error"
+              >
+                {membersError}
+              </div>
+            )}
+
+            {membersStatusMsg && (
+              <div
+                className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+                data-testid="admin-members-success"
+              >
+                {membersStatusMsg}
+              </div>
+            )}
+
+            {membersLoading ? (
+              <div
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600"
+                data-testid="admin-members-loading"
+              >
+                <Loader2 className="size-4 animate-spin" />
+                <span>Loading institutional memberships from Supabase...</span>
+              </div>
+            ) : membersRoster.length === 0 ? (
+              <div
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500"
+                data-testid="admin-members-empty"
+              >
+                No membership records or pending requests found for {activeInstitution.name}.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-400 font-mono text-[10px] uppercase">
+                      <th className="pb-2">Member & Campus</th>
+                      <th className="pb-2">Role</th>
+                      <th className="pb-2">Status</th>
+                      <th className="pb-2 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {membersRoster.map((member) => {
+                      const isActing = actingMembershipId === member.membershipId;
+                      return (
+                        <tr
+                          key={member.membershipId}
+                          data-testid={`member-row-${member.membershipId}`}
+                          className="py-2.5"
+                        >
+                          <td className="py-3 pr-2">
+                            <p className="font-bold text-slate-900">{member.fullName}</p>
+                            {member.email && (
+                              <p className="text-[11px] text-slate-500 font-mono">{member.email}</p>
+                            )}
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              {member.campusName || "Institution-Wide"}
+                            </p>
+                          </td>
+                          <td className="py-3 pr-2">
+                            <span
+                              className={`capitalize font-semibold px-2 py-0.5 rounded text-[10px] ${
+                                member.role === "institution_admin"
+                                  ? "bg-purple-100 text-purple-800"
+                                  : member.role === "teacher"
+                                    ? "bg-indigo-100 text-indigo-800"
+                                    : "bg-blue-100 text-blue-800"
+                              }`}
+                            >
+                              {member.role.replace("_", " ")}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-2">
+                            <span
+                              data-testid={`member-status-${member.membershipId}`}
+                              className={`capitalize font-semibold px-2 py-0.5 rounded text-[10px] ${
+                                member.status === "active"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : member.status === "pending" || member.status === "invited"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : member.status === "rejected"
+                                      ? "bg-red-100 text-red-800"
+                                      : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              {member.status}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right">
+                            {member.role !== "institution_admin" && (
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                {(member.status === "pending" ||
+                                  member.status === "invited" ||
+                                  member.status === "rejected") && (
+                                  <button
+                                    type="button"
+                                    disabled={isActing}
+                                    data-testid={`approve-member-${member.membershipId}`}
+                                    onClick={() => void handleMembershipAction(member, "active")}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                  >
+                                    <CheckCircle2 className="size-3" />
+                                    <span>Approve</span>
+                                  </button>
+                                )}
+                                {(member.status === "pending" || member.status === "invited") && (
+                                  <button
+                                    type="button"
+                                    disabled={isActing}
+                                    data-testid={`reject-member-${member.membershipId}`}
+                                    onClick={() => void handleMembershipAction(member, "rejected")}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-bold text-red-800 hover:bg-red-100 disabled:opacity-50"
+                                  >
+                                    <XCircle className="size-3" />
+                                    <span>Reject</span>
+                                  </button>
+                                )}
+                                {member.status === "active" && (
+                                  <button
+                                    type="button"
+                                    disabled={isActing}
+                                    data-testid={`suspend-member-${member.membershipId}`}
+                                    onClick={() => void handleMembershipAction(member, "suspended")}
+                                    className="text-[11px] font-semibold text-amber-800 hover:text-amber-950 underline cursor-pointer disabled:opacity-50"
+                                  >
+                                    Suspend
+                                  </button>
+                                )}
+                                {member.status === "suspended" && (
+                                  <button
+                                    type="button"
+                                    disabled={isActing}
+                                    data-testid={`reactivate-member-${member.membershipId}`}
+                                    onClick={() => void handleMembershipAction(member, "active")}
+                                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-950 underline cursor-pointer disabled:opacity-50"
+                                  >
+                                    Reactivate
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
 
-          {/* Assign / Invite Member */}
-          <Panel title="Assign Faculty or Member">
-            <p className="text-xs text-slate-500 mb-3">Authorize safety instructors or students</p>
+          {/* Provision Existing Registered Account by Email */}
+          <Panel title="Provision Registered User">
+            <p className="text-xs text-slate-500 mb-3">
+              Assign an existing signed-up ReadySphere user to {activeInstitution.name}
+            </p>
             <form onSubmit={handleInviteMember} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 mb-1 block">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={inviteName}
-                  onChange={(e) => setInviteName(e.target.value)}
-                  placeholder="e.g. Dr. Ramesh Kulkarni"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 px-3 text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white transition-colors"
-                />
-              </div>
-
-              <div>
                 <label className="text-xs font-semibold text-slate-700 mb-1 block">
-                  Institutional Email *
+                  Registered User Email *
                 </label>
                 <input
                   type="email"
                   required
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="e.g. faculty@institution.edu"
+                  placeholder="e.g. student@university.edu"
+                  data-testid="admin-invite-email-input"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 px-3 text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white transition-colors"
                 />
               </div>
@@ -544,21 +773,45 @@ function AdminDashboard() {
                 <select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as "teacher" | "student")}
+                  data-testid="admin-invite-role-select"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 px-3 text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white transition-colors"
                 >
-                  <option value="teacher">Faculty (Scenario & Drill Controller)</option>
                   <option value="student">Student (Drill Learner)</option>
+                  <option value="teacher">Faculty (Scenario & Drill Controller)</option>
                 </select>
               </div>
 
+              {campusesList.length > 0 && (
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 mb-1 block">
+                    Campus Scope
+                  </label>
+                  <select
+                    value={inviteCampusId}
+                    onChange={(e) => setInviteCampusId(e.target.value)}
+                    data-testid="admin-invite-campus-select"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 px-3 text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white transition-colors"
+                  >
+                    {campusesList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/80 p-3 text-[11px] text-indigo-900 leading-relaxed">
-                Role authorization is validated by the database immutability trigger. Reassignments
-                across unrelated institutions are strictly blocked.
+                Membership writes are verified by PostgreSQL RLS and{" "}
+                <code className="font-mono">invite_institution_member</code>. Cross-institution
+                assignments are strictly rejected.
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-purple-700 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-purple-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                disabled={actingMembershipId === "invite-form"}
+                data-testid="admin-invite-submit-btn"
+                className="w-full rounded-xl bg-purple-700 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-purple-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <UserPlus className="size-3.5" />
                 <span>Assign to Institution</span>
@@ -570,63 +823,18 @@ function AdminDashboard() {
 
       {/* TAB 3: Campus Infrastructure */}
       {activeTab === "infrastructure" && (
-        <Panel title="Campus Building Infrastructure & Floor Plans">
-          <p className="text-xs text-slate-500 mb-4">
-            Structural emergency evacuation routes and architectural blueprints
-          </p>
+        <Panel title="Campus Building Infrastructure & Interactive Egress Floor Plans">
           <div className="space-y-6">
-            <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs text-blue-900 flex items-start gap-3">
-              <Info className="size-4 shrink-0 text-blue-600 mt-0.5" />
-              <div>
-                <span className="font-bold block mb-1">
-                  Demonstration Blueprint Active · Alliance Central Campus Engineering Block
-                </span>
-                <p className="text-[11px] leading-relaxed text-blue-800/90">
-                  ReadySphere includes an interactive SVG evacuation CAD layer mapped to virtual IoT
-                  sensor nodes. In Milestone 7.0, all institutions access this demonstration
-                  blueprint. The custom multi-building SVG editor is scheduled for Milestone 8.0.
-                </p>
-              </div>
-            </div>
+            <AdminBuildingConfigurator initialCampuses={dbCampuses} />
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <span className="font-mono text-[10px] text-slate-400 font-bold uppercase">
-                  Building 01
-                </span>
-                <h4 className="font-bold text-slate-900 mt-1">Engineering Block</h4>
-                <p className="text-xs text-slate-500">3 Floors · 24 Rooms · 6 Emergency Exits</p>
-                <span className="mt-3 inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                  Sensors Active
-                </span>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <span className="font-mono text-[10px] text-slate-400 font-bold uppercase">
-                  Building 02
-                </span>
-                <h4 className="font-bold text-slate-900 mt-1">Science & Research Center</h4>
-                <p className="text-xs text-slate-500">2 Floors · 16 Rooms · 4 Emergency Exits</p>
-                <span className="mt-3 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                  CAD Blueprint Staged
-                </span>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <span className="font-mono text-[10px] text-slate-400 font-bold uppercase">
-                  Building 03
-                </span>
-                <h4 className="font-bold text-slate-900 mt-1">Administrative Complex</h4>
-                <p className="text-xs text-slate-500">
-                  2 Floors · 12 Offices · Assembly Point Alpha
-                </p>
-                <span className="mt-3 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                  CAD Blueprint Staged
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
+              <Link
+                to="/onboarding"
+                className="inline-flex items-center gap-2 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-800 hover:bg-purple-100 transition-colors"
+              >
+                <Plus className="size-3.5" />
+                <span>Register Additional Institution</span>
+              </Link>
               <Link
                 to="/teacher"
                 className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 transition-colors"
@@ -644,12 +852,12 @@ function AdminDashboard() {
         <div className="grid gap-6 sm:grid-cols-2">
           <Panel title="Institution Preparedness Index">
             <p className="text-xs text-slate-500 mb-4">
-              Calculated across all student learning cohorts
+              Illustrative preparedness benchmark breakdown for {activeInstitution.name}
             </p>
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-600">Fire Safety Certification</span>
-                <span className="font-bold text-xs text-slate-900">84% Certified</span>
+                <span className="font-bold text-xs text-slate-900">84% Target</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div className="h-full bg-orange-500 rounded-full" style={{ width: "84%" }} />
@@ -657,7 +865,7 @@ function AdminDashboard() {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-600">Earthquake Tabletop Drills</span>
-                <span className="font-bold text-xs text-slate-900">72% Completed</span>
+                <span className="font-bold text-xs text-slate-900">72% Target</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div className="h-full bg-amber-500 rounded-full" style={{ width: "72%" }} />
@@ -665,7 +873,7 @@ function AdminDashboard() {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-600">Flood Evacuation Routes</span>
-                <span className="font-bold text-xs text-slate-900">65% Cleared</span>
+                <span className="font-bold text-xs text-slate-900">65% Target</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div className="h-full bg-blue-500 rounded-full" style={{ width: "65%" }} />
@@ -673,7 +881,7 @@ function AdminDashboard() {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-600">Cyclone Resilience Protocols</span>
-                <span className="font-bold text-xs text-slate-900">78% Verified</span>
+                <span className="font-bold text-xs text-slate-900">78% Target</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div className="h-full bg-teal-500 rounded-full" style={{ width: "78%" }} />
@@ -681,56 +889,34 @@ function AdminDashboard() {
             </div>
           </Panel>
 
-          <Panel title="Recent Safety Incident & Drill Logs">
+          <Panel title="Campus Membership & Compliance Summary">
             <p className="text-xs text-slate-500 mb-4">
-              Campus safety events recorded in PostgreSQL
+              Current membership snapshot from Supabase for {activeInstitution.name}
             </p>
-            <div className="space-y-3">
-              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-slate-900">
-                    Fire Evacuation Drill (Engineering Block)
-                  </span>
-                  <span className="font-mono text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
-                    Resolved
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Conducted by Faculty Dr. Ramesh Kulkarni · 128 students evacuated in 2m 45s
-                </p>
+            <div className="space-y-3 text-xs">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">Pending Join Requests</span>
+                <span className="font-mono font-bold text-amber-800">{pendingCount}</span>
               </div>
-
-              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-slate-900">
-                    Earthquake Drop, Cover & Hold Tabletop
-                  </span>
-                  <span className="font-mono text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
-                    Resolved
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Conducted by Faculty Prof. Sarah Jenkins · 95% pass rate on structural hazard quiz
-                </p>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">Verified Active Students</span>
+                <span className="font-mono font-bold text-emerald-700">{studentCount}</span>
               </div>
-
-              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-blue-900">
-                    Upcoming Campus Cyclone Protocol Review
-                  </span>
-                  <span className="font-mono text-[10px] text-blue-700 bg-blue-100 px-2 py-0.5 rounded font-bold">
-                    Scheduled
-                  </span>
-                </div>
-                <p className="text-[11px] text-blue-700/80 mt-1">
-                  Target evaluation: November 6, 2026
-                </p>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">Authorized Faculty</span>
+                <span className="font-mono font-bold text-indigo-700">{facultyCount}</span>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">Configured Campuses</span>
+                <span className="font-mono font-bold text-slate-900">{campusesList.length}</span>
               </div>
             </div>
           </Panel>
         </div>
       )}
+
+      {/* TAB 5: Global Platform Administrator Approval Workflow (Strictly Hidden from Non-Platform Admins) */}
+      {activeTab === "platform" && isPlatformAdmin && <PlatformInstitutionReviewPanel />}
     </div>
   );
 }

@@ -1,5 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  type ReactNode,
+} from "react";
 import type { User, Session, AuthError } from "@supabase/supabase-js";
 import {
   supabase,
@@ -15,7 +23,7 @@ import {
   type SupabaseConnectivityResult,
   DEFAULT_DEMO_INSTITUTION,
   DEFAULT_DEMO_CAMPUS,
-  ALLIANCE_DEMO_INSTITUTION_ID,
+  ACHARYA_DEMO_INSTITUTION_ID,
   UNASSIGNED_INSTITUTION,
   UNASSIGNED_CAMPUS,
   UNASSIGNED_INSTITUTION_ID,
@@ -78,6 +86,12 @@ interface AuthContextType {
     password: string;
   }) => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  isPasswordRecovery: boolean;
+  authCallbackError: string | null;
+  authCallbackSuccess: string | null;
+  clearPasswordRecovery: () => void;
+  clearAuthCallbackNotices: () => void;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<UserProfile | null>;
   switchInstitution: (institutionId: string) => Promise<boolean>;
@@ -105,6 +119,15 @@ function formatAuthError(error: AuthError | Error | null): string {
   }
   if (msg.includes("password should be at least")) {
     return "Password is too weak. Please choose a password with at least 6 characters.";
+  }
+  if (
+    msg.includes("auth session missing") ||
+    msg.includes("session missing") ||
+    msg.includes("token has expired") ||
+    msg.includes("otp_expired") ||
+    msg.includes("expired")
+  ) {
+    return "Your verification or password recovery session has expired or has already been used. Please request a new link.";
   }
   if (msg.includes("rate limit") || msg.includes("too many requests")) {
     return "Too many attempts. Please wait a few moments before trying again.";
@@ -166,6 +189,143 @@ export function sanitizeRedirectPath(raw: unknown): string | undefined {
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return undefined;
+  }
+}
+
+function normalizeHttpOrigin(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return undefined;
+    }
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolves a production-safe authentication callback URL using the configured
+ * application origin (`VITE_APP_URL`) or the current browser `window.location.origin`.
+ * Never falls back to hardcoded localhost URLs.
+ */
+export function resolveAuthRedirectUrl(path = "/login"): string | undefined {
+  const envRecord = import.meta.env as Record<string, string | undefined> | undefined;
+  const configuredOrigin = normalizeHttpOrigin(envRecord?.["VITE_APP_URL"]);
+  const browserOrigin =
+    typeof window !== "undefined" ? normalizeHttpOrigin(window.location?.origin) : undefined;
+  const origin = configuredOrigin ?? browserOrigin;
+  if (!origin) return undefined;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${origin}${normalizedPath}`;
+}
+
+export interface AuthCallbackInspection {
+  hasError: boolean;
+  errorMessage: string | null;
+  isRecovery: boolean;
+  isConfirmation: boolean;
+  hasSensitiveParams: boolean;
+}
+
+const SENSITIVE_AUTH_QUERY_KEYS = [
+  "code",
+  "error",
+  "error_code",
+  "error_description",
+  "type",
+  "token_hash",
+];
+
+function formatCallbackErrorMessage(errorCode: string, errorDescription: string): string {
+  const normalized = `${errorCode} ${errorDescription}`.toLowerCase();
+  if (
+    errorCode.toLowerCase() === "otp_expired" ||
+    normalized.includes("expired") ||
+    normalized.includes("already been used") ||
+    normalized.includes("already used")
+  ) {
+    return "This confirmation or password recovery link has expired or has already been used. Please request a new link below.";
+  }
+  return "This confirmation or password recovery link is invalid or could not be verified. Please request a new link below.";
+}
+
+/**
+ * Inspects query and hash parameters on an authentication callback URL to detect
+ * recovery flows, signup confirmations, and expired/invalid link errors.
+ */
+export function inspectAuthCallbackUrl(search = "", hash = ""): AuthCallbackInspection {
+  const queryParams = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const hashRaw = hash.startsWith("#") ? hash.slice(1) : hash;
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const errorVal = queryParams.get("error") ?? hashParams.get("error") ?? "";
+  const errorCode = queryParams.get("error_code") ?? hashParams.get("error_code") ?? "";
+  const errorDescription =
+    queryParams.get("error_description") ?? hashParams.get("error_description") ?? "";
+
+  const callbackType = (queryParams.get("type") ?? hashParams.get("type") ?? "").toLowerCase();
+  const hasCode = queryParams.has("code");
+  const hasAccessToken = hashParams.has("access_token") || hashParams.has("refresh_token");
+  const hasTokenHash = queryParams.has("token_hash");
+
+  const hasError = Boolean(errorVal || errorCode || errorDescription);
+  const isRecovery = !hasError && callbackType === "recovery";
+  const isConfirmation =
+    !hasError &&
+    !isRecovery &&
+    (callbackType === "signup" ||
+      callbackType === "email" ||
+      callbackType === "magiclink" ||
+      hasCode ||
+      hasAccessToken ||
+      hasTokenHash);
+
+  const hasSensitiveParams =
+    hasError ||
+    hasCode ||
+    hasAccessToken ||
+    hasTokenHash ||
+    Boolean(callbackType);
+
+  return {
+    hasError,
+    errorMessage: hasError ? formatCallbackErrorMessage(errorCode, errorDescription) : null,
+    isRecovery,
+    isConfirmation,
+    hasSensitiveParams,
+  };
+}
+
+function scrubAuthCallbackUrlFromHistory(): void {
+  if (typeof window === "undefined" || !window.history?.replaceState || !window.location) {
+    return;
+  }
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    for (const key of SENSITIVE_AUTH_QUERY_KEYS) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    if (url.hash) {
+      const hashInspection = inspectAuthCallbackUrl("", url.hash);
+      if (hashInspection.hasSensitiveParams) {
+        url.hash = "";
+        changed = true;
+      }
+    }
+    if (changed) {
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+  } catch {
+    // Ignore history errors in restricted browser environments
   }
 }
 
@@ -294,7 +454,7 @@ async function fetchProfileFromDb(
 
     const primaryActive = selectAuthoritativeMembership(memberships);
 
-    // Authenticated users with no active memberships do NOT fall back to Alliance University
+    // Authenticated users with no active memberships do NOT fall back to Acharya demo defaults
     const firstInstName = primaryActive?.institution?.name;
     const firstInstId = primaryActive?.institution_id;
 
@@ -418,16 +578,21 @@ export function resolveAuthorizedWriteScope(params: {
   }
 
   if (activeMemberships.length === 0 && !isPlatformAdmin) {
-    const hasInvitedOnly = memberships.every((m) => m.status === "invited");
+    const hasPendingOrInvitedOnly = memberships.every(
+      (m) => m.status === "invited" || m.status === "pending",
+    );
+    const hasRejectedOnly = memberships.every((m) => m.status === "rejected");
     return {
       allowed: false,
       institutionId: null,
       campusId: null,
       isUnassigned: false,
       membership: null,
-      error: hasInvitedOnly
-        ? "Your institutional invitation is still pending activation. Records cannot be saved until your membership is active."
-        : "Your institutional membership is suspended. Operational records cannot be saved.",
+      error: hasPendingOrInvitedOnly
+        ? "Your institutional invitation or membership request is still pending verification. Records cannot be saved until your membership is active."
+        : hasRejectedOnly
+          ? "Your institutional membership request was rejected. Operational records cannot be saved."
+          : "Your institutional membership is suspended. Operational records cannot be saved.",
     };
   }
 
@@ -559,48 +724,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeCampus, setActiveCampus] = useState<Campus>(DEFAULT_DEMO_CAMPUS);
   const [memberships, setMemberships] = useState<InstitutionMembership[]>([]);
 
+  // Callback & recovery lifecycle state (evaluated synchronously on mount to prevent premature redirects)
+  const [initialCallback] = useState<AuthCallbackInspection>(() =>
+    typeof window !== "undefined"
+      ? inspectAuthCallbackUrl(window.location.search, window.location.hash)
+      : {
+          hasError: false,
+          errorMessage: null,
+          isRecovery: false,
+          isConfirmation: false,
+          hasSensitiveParams: false,
+        },
+  );
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(
+    initialCallback.isRecovery,
+  );
+  const [authCallbackError, setAuthCallbackError] = useState<string | null>(
+    initialCallback.errorMessage,
+  );
+  const [authCallbackSuccess, setAuthCallbackSuccess] = useState<string | null>(null);
+  const callbackConfirmationPendingRef = useRef<boolean>(initialCallback.isConfirmation);
+  const callbackRecoveryPendingRef = useRef<boolean>(initialCallback.isRecovery);
+
+  const clearPasswordRecovery = useCallback(() => {
+    callbackRecoveryPendingRef.current = false;
+    setIsPasswordRecovery(false);
+  }, []);
+
+  const clearAuthCallbackNotices = useCallback(() => {
+    setAuthCallbackError(null);
+    setAuthCallbackSuccess(null);
+  }, []);
+
   // Restore persisted session on initial mount
   useEffect(() => {
     let isMounted = true;
 
-    async function initializeAuth() {
-      try {
-        if (diagnostics.isConfigured) {
-          const { data, error } = await supabase.auth.getSession();
-          if (error) {
-            console.warn("Session retrieval note:", error.message);
-          }
-
-          if (isMounted && data?.session?.user) {
-            setSession(data.session);
-            setUser(data.session.user);
-            const { profile: userProf, memberships: userMemberships } = await fetchProfileFromDb(
-              data.session.user.id,
-              data.session.user,
-            );
-            if (isMounted) {
-              setProfile(userProf);
-              setMemberships(userMemberships);
-              const { institution, campus } = resolveActiveContext(userMemberships);
-              setActiveInstitution(institution);
-              setActiveCampus(campus);
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Auth initialization error:", err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-
-    initializeAuth();
-
-    // Listen to real Supabase auth state transitions
+    // Register auth state transition listener BEFORE getSession() resolves so PASSWORD_RECOVERY / SIGNED_IN events are never missed
     let authListener: { subscription: { unsubscribe: () => void } } | null = null;
     if (diagnostics.isConfigured) {
-      const { data } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      const { data } = supabase.auth.onAuthStateChange(async (event, newSession) => {
         if (!isMounted) return;
+
+        if (event === "PASSWORD_RECOVERY") {
+          callbackRecoveryPendingRef.current = true;
+          callbackConfirmationPendingRef.current = false;
+          setIsPasswordRecovery(true);
+          setAuthCallbackError(null);
+          setAuthCallbackSuccess(null);
+        } else if (event === "SIGNED_IN" && callbackConfirmationPendingRef.current) {
+          callbackConfirmationPendingRef.current = false;
+          setAuthCallbackError(null);
+          setAuthCallbackSuccess("Your email address has been verified and your session is active.");
+        } else if (event === "SIGNED_OUT") {
+          callbackRecoveryPendingRef.current = false;
+          callbackConfirmationPendingRef.current = false;
+          setIsPasswordRecovery(false);
+          setAuthCallbackError(null);
+          setAuthCallbackSuccess(null);
+        }
+
         setSession(newSession);
         setUser(newSession?.user ?? null);
 
@@ -627,11 +810,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authListener = data;
     }
 
+    async function initializeAuth() {
+      try {
+        if (diagnostics.isConfigured) {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) {
+            console.warn("Session retrieval note:", error.message);
+            if (isMounted && initialCallback.hasSensitiveParams && !initialCallback.hasError) {
+              setAuthCallbackError(formatAuthError(error));
+            }
+          }
+
+          if (isMounted && data?.session?.user) {
+            setSession(data.session);
+            setUser(data.session.user);
+            if (callbackRecoveryPendingRef.current) {
+              setIsPasswordRecovery(true);
+            } else if (callbackConfirmationPendingRef.current) {
+              callbackConfirmationPendingRef.current = false;
+              setAuthCallbackSuccess(
+                "Your email address has been verified and your session is active.",
+              );
+            }
+            const { profile: userProf, memberships: userMemberships } = await fetchProfileFromDb(
+              data.session.user.id,
+              data.session.user,
+            );
+            if (isMounted) {
+              setProfile(userProf);
+              setMemberships(userMemberships);
+              const { institution, campus } = resolveActiveContext(userMemberships);
+              setActiveInstitution(institution);
+              setActiveCampus(campus);
+            }
+          } else if (isMounted && initialCallback.isRecovery && !initialCallback.hasError) {
+            // Recovery token in URL failed to yield an active session (expired or already used)
+            callbackRecoveryPendingRef.current = false;
+            setIsPasswordRecovery(false);
+            setAuthCallbackError(
+              "Your password recovery link has expired or has already been used. Please request a new reset link below.",
+            );
+          }
+
+          if (initialCallback.hasSensitiveParams) {
+            scrubAuthCallbackUrlFromHistory();
+          }
+        }
+      } catch (err) {
+        console.error("Auth initialization error:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    initializeAuth();
+
     return () => {
       isMounted = false;
       authListener?.subscription.unsubscribe();
     };
-  }, [diagnostics.isConfigured]);
+  }, [diagnostics.isConfigured, initialCallback]);
 
   const refreshProfile = useCallback(async (): Promise<UserProfile | null> => {
     if (!user) return null;
@@ -666,7 +904,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // Guest / offline demonstration mode support (strictly when unauthenticated)
-      if (institutionId === ALLIANCE_DEMO_INSTITUTION_ID && !user) {
+      if (institutionId === ACHARYA_DEMO_INSTITUTION_ID && !user) {
         setActiveInstitution(DEFAULT_DEMO_INSTITUTION);
         setActiveCampus(DEFAULT_DEMO_CAMPUS);
         resetCampusSafetyState();
@@ -699,7 +937,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, profile, activeInstitution, memberships],
   );
   const hasActiveMembership = memberships.some((m) => m.status === "active");
-  const isSuspended = Boolean(user && memberships.length > 0 && !hasActiveMembership);
+  const isSuspended = Boolean(
+    user && memberships.some((m) => m.status === "suspended") && !hasActiveMembership,
+  );
   const isInstitutionVerified = activeInstitution.verification_status === "verified";
   const isPendingInstitutionAdmin = Boolean(
     user &&
@@ -887,6 +1127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
+        const emailRedirectTo = resolveAuthRedirectUrl("/login");
         const { data, error } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
           password,
@@ -894,6 +1135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             data: {
               full_name: fullName.trim(),
             },
+            ...(emailRedirectTo ? { emailRedirectTo } : {}),
           },
         });
 
@@ -944,6 +1186,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.warn("Sign out note:", err);
     } finally {
+      callbackRecoveryPendingRef.current = false;
+      callbackConfirmationPendingRef.current = false;
+      setIsPasswordRecovery(false);
+      setAuthCallbackError(null);
+      setAuthCallbackSuccess(null);
       setUser(null);
       setProfile(null);
       setSession(null);
@@ -954,7 +1201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Password reset via Supabase Auth
+  // Password reset via Supabase Auth (never leaks whether an email account exists)
   const resetPassword = useCallback(async (email: string) => {
     const diag = getSupabaseDiagnostics();
     if (!diag.isConfigured) {
@@ -968,19 +1215,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: "Please provide a valid institutional email address." };
     }
     try {
-      const resetOpts =
-        typeof window !== "undefined" ? { redirectTo: `${window.location.origin}/login` } : {};
+      const redirectTo = resolveAuthRedirectUrl("/login");
+      const resetOpts = redirectTo ? { redirectTo } : {};
       const { error } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
         resetOpts,
       );
       if (error) {
-        return { success: false, error: formatAuthError(error) };
+        const msg = error.message.toLowerCase();
+        if (
+          msg.includes("rate limit") ||
+          msg.includes("too many requests") ||
+          msg.includes("network") ||
+          msg.includes("failed to fetch")
+        ) {
+          return { success: false, error: formatAuthError(error) };
+        }
       }
       return { success: true };
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      return { success: false, error: errorMsg };
+      if (errorMsg.toLowerCase().includes("fetch") || errorMsg.toLowerCase().includes("network")) {
+        return { success: false, error: formatAuthError(err as Error) };
+      }
+      return { success: true };
+    }
+  }, []);
+
+  // Update password while in a validated recovery session (or active session)
+  const updatePassword = useCallback(async (newPassword: string) => {
+    const diag = getSupabaseDiagnostics();
+    if (!diag.isConfigured) {
+      return {
+        success: false,
+        error:
+          "Supabase environment keys are not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.",
+      };
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
+      return {
+        success: false,
+        error: "Password must be at least 6 characters long.",
+      };
+    }
+
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (error) {
+        return { success: false, error: formatAuthError(error) };
+      }
+      if (data?.user) {
+        setUser(data.user);
+      }
+      callbackRecoveryPendingRef.current = false;
+      setIsPasswordRecovery(false);
+      setAuthCallbackError(null);
+      setAuthCallbackSuccess(null);
+      return { success: true };
+    } catch (err: unknown) {
+      return { success: false, error: formatAuthError(err as Error) };
     }
   }, []);
 
@@ -1013,6 +1308,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithPassword,
         signUpStudent,
         resetPassword,
+        updatePassword,
+        isPasswordRecovery,
+        authCallbackError,
+        authCallbackSuccess,
+        clearPasswordRecovery,
+        clearAuthCallbackNotices,
         signOut,
         refreshProfile,
         switchInstitution,

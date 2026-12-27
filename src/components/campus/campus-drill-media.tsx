@@ -38,7 +38,7 @@ export function CampusDrillMedia() {
       author: "Prof. Rajesh Nair (Demonstration Faculty)",
       role: "Campus Safety Coordinator",
       time: "25m ago",
-      text: "Alliance University Central Campus fire drill scheduled for Thursday. Please remind students about the R.A.C.E. protocol and verify Door 1 and Door 6 clear corridors.",
+      text: "Acharya Central Campus fire drill scheduled for Thursday. Please remind students about the R.A.C.E. protocol and verify Door 1 and Door 6 clear corridors.",
     },
     {
       id: "2",
@@ -50,7 +50,7 @@ export function CampusDrillMedia() {
     {
       id: "3",
       author: "Campus Health Representative (Demonstration Role)",
-      role: "Alliance University Health Centre",
+      role: "Acharya Health Centre",
       time: "3 hours ago",
       text: "Remember that minor thermal burns must be cooled under running water for 20 minutes before applying sterile dressings. Avoid ice or butter.",
     },
@@ -89,7 +89,7 @@ export function CampusDrillMedia() {
             Campus Fire Safety Drills & Educational Media
           </h3>
           <p className="text-xs text-slate-500">
-            Alliance University – Central Campus · Educational demonstration gallery & simulated
+            Acharya – Central Campus · Educational demonstration gallery & simulated
             walkthrough
           </p>
         </div>
@@ -111,7 +111,7 @@ export function CampusDrillMedia() {
           <div className="space-y-3 z-10">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-red-600/90 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
               <Flame className="size-3.5" />
-              <span>Alliance University Drill Series · Demonstration Video 04</span>
+              <span>Acharya Drill Series · Demonstration Video 04</span>
             </div>
 
             <h4 className="text-xl sm:text-2xl font-black tracking-tight text-white">
@@ -318,7 +318,7 @@ export function CampusDrillMedia() {
             <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-                  Alliance University – Central Campus · Demonstration Video Player
+                  Acharya – Central Campus · Demonstration Video Player
                 </span>
                 <h4 className="text-base font-bold text-white">
                   Campus Evacuation & Extinguisher Walkthrough (Simulated Media)

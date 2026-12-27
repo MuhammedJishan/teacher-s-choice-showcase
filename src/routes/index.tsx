@@ -48,7 +48,7 @@ function Landing() {
           <Logo />
           <div className="flex items-center gap-3">
             <span className="hidden text-xs font-semibold uppercase tracking-wider text-slate-500 sm:block font-mono">
-              B.Tech CSE Capstone Project
+              Emergency Preparedness Platform
             </span>
             {user ? (
               <Link
@@ -226,7 +226,7 @@ function Landing() {
       {/* Academic Footer */}
       <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500 leading-relaxed">
         <p className="font-semibold text-slate-700">
-          ReadySphere · B.Tech Computer Science & Engineering Capstone Project
+          ReadySphere · Campus Emergency Preparedness &amp; Evacuation Platform
         </p>
         <p className="mt-1">
           Designed for academic demonstration and campus safety education. Follow official

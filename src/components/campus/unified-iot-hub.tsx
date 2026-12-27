@@ -1,5 +1,5 @@
 // ReadySphere Unified Virtual IoT Campus Hub
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
 // 10-Node Multi-Hazard Virtual IoT Telemetry & Interactive Instructor Simulation Engine
 
 import React, { useState } from "react";
@@ -482,8 +482,8 @@ export function UnifiedIotHub({
                 VIRTUAL IoT DEMONSTRATION – SIMULATED TELEMETRY – NO PHYSICAL HARDWARE CONNECTED
               </p>
               <p className="text-[11px] text-amber-800 leading-relaxed mt-0.5">
-                ReadySphere Educational Simulation Engine · Alliance University – Central Campus
-                capstone demonstration. Sensor readings, analog curves, and triggering thresholds
+                ReadySphere Educational Simulation Engine · Acharya – Central Campus
+                demonstration. Sensor readings, analog curves, and triggering thresholds
                 are software models for academic instruction.
               </p>
             </div>

@@ -9,7 +9,7 @@ export type InstitutionRole = "student" | "teacher" | "institution_admin";
 
 export type VerificationStatus = "pending" | "verified" | "rejected";
 
-export type MembershipStatus = "active" | "invited" | "suspended";
+export type MembershipStatus = "active" | "invited" | "suspended" | "pending" | "rejected";
 
 export type RoomType =
   | "classroom"
@@ -126,30 +126,39 @@ export interface UserProfile {
   updated_at?: string | undefined;
 }
 
-// Canonical Demonstration IDs for Alliance University Demonstration
-export const ALLIANCE_DEMO_INSTITUTION_ID = "a0000000-0000-0000-0000-000000000001";
-export const ALLIANCE_DEMO_CAMPUS_ID = "c0000000-0000-0000-0000-000000000001";
-export const ALLIANCE_DEMO_BUILDING_ID = "b0000000-0000-0000-0000-000000000001";
-export const ALLIANCE_DEMO_FLOOR_ID = "f0000000-0000-0000-0000-000000000002";
+// Canonical Demonstration IDs for Acharya Demonstration Institution
+export const ACHARYA_DEMO_INSTITUTION_ID = "a0000000-0000-0000-0000-000000000001";
+export const ACHARYA_DEMO_CAMPUS_ID = "c0000000-0000-0000-0000-000000000001";
+export const ACHARYA_DEMO_BUILDING_ID = "b0000000-0000-0000-0000-000000000001";
+export const ACHARYA_DEMO_FLOOR_ID = "f0000000-0000-0000-0000-000000000002";
+
+/** @deprecated Legacy alias preserved for historical migration compatibility tests. */
+export const ALLIANCE_DEMO_INSTITUTION_ID = ACHARYA_DEMO_INSTITUTION_ID;
+/** @deprecated Legacy alias preserved for historical migration compatibility tests. */
+export const ALLIANCE_DEMO_CAMPUS_ID = ACHARYA_DEMO_CAMPUS_ID;
+/** @deprecated Legacy alias preserved for historical migration compatibility tests. */
+export const ALLIANCE_DEMO_BUILDING_ID = ACHARYA_DEMO_BUILDING_ID;
+/** @deprecated Legacy alias preserved for historical migration compatibility tests. */
+export const ALLIANCE_DEMO_FLOOR_ID = ACHARYA_DEMO_FLOOR_ID;
 
 export const DEFAULT_DEMO_INSTITUTION: Institution = {
-  id: ALLIANCE_DEMO_INSTITUTION_ID,
-  name: "Alliance University",
+  id: ACHARYA_DEMO_INSTITUTION_ID,
+  name: "Acharya",
   institution_type: "university",
   country: "India",
   state_region: "Karnataka",
   city: "Bengaluru",
-  address: "Chikkahagade Cross, Chandapura - Anekal Main Road, Anekal, Bengaluru, Karnataka 562106",
+  address: "Acharya Campus Road, Soladevanahalli, Bengaluru, Karnataka",
   verification_status: "verified",
 };
 
 export const DEFAULT_DEMO_CAMPUS: Campus = {
-  id: ALLIANCE_DEMO_CAMPUS_ID,
-  institution_id: ALLIANCE_DEMO_INSTITUTION_ID,
-  name: "Central Campus",
-  address: "Anekal, Bengaluru, Karnataka",
-  latitude: 12.7533,
-  longitude: 77.6976,
+  id: ACHARYA_DEMO_CAMPUS_ID,
+  institution_id: ACHARYA_DEMO_INSTITUTION_ID,
+  name: "Acharya Central Campus",
+  address: "Soladevanahalli, Bengaluru, Karnataka",
+  latitude: 13.0846,
+  longitude: 77.4844,
 };
 
 // Unassigned Institutional Profile (when authenticated user has no verified membership)

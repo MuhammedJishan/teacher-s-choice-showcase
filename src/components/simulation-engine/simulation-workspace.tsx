@@ -68,10 +68,27 @@ import { CycloneShelterCanvas } from "./visual-canvases/cyclone-shelter-canvas";
 import { PostCycloneEgressCanvas } from "./visual-canvases/post-cyclone-egress-canvas";
 import { ChemicalTriageCanvas } from "./visual-canvases/chemical-triage-canvas";
 import { EmergencyDispatchCanvas } from "./visual-canvases/emergency-dispatch-canvas";
+import { EgressFloorCanvas } from "./visual-canvases/EgressFloorCanvas";
+import {
+  applyUniversityToScenarioConfig,
+  buildCohortOccupantsForBinding,
+  computeRouteDistanceMeters,
+  deriveEgressEditsFromInteraction,
+  resolveActiveFireConfig,
+  resolveScenarioBinding,
+} from "@/lib/egress/scenario-bindings";
+import type { EgressRuntimeResult, PlaybackSnapshot } from "@/lib/egress/runtime/egress-runner";
+import {
+  ACHARYA_UNIVERSITY_BLUEPRINT,
+  type UniversityBlueprint,
+} from "@/lib/egress/university-blueprints";
 import { toast } from "sonner";
 
 interface SimulationWorkspaceProps {
   scenario: InteractiveScenarioConfig;
+  universityBlueprint?: UniversityBlueprint;
+  preferSynchronousEgress?: boolean;
+  initialViewMode?: "3d" | "2d";
   isGuest: boolean;
   isPersisted: boolean;
   onExit: () => void;
@@ -80,15 +97,44 @@ interface SimulationWorkspaceProps {
 
 export function SimulationWorkspace({
   scenario: initialScenario,
+  universityBlueprint,
+  preferSynchronousEgress,
+  initialViewMode,
   isGuest,
   isPersisted,
   onExit,
   onSaveResult,
 }: SimulationWorkspaceProps) {
+  const resolvedInitialViewMode = useMemo<"3d" | "2d" | undefined>(() => {
+    if (initialViewMode) return initialViewMode;
+    if (typeof window !== "undefined") {
+      try {
+        const viewParam = new URLSearchParams(window.location.search).get("view");
+        if (viewParam === "2d" || viewParam === "3d") return viewParam;
+      } catch {
+        // ignore URL parse error
+      }
+    }
+    return undefined;
+  }, [initialViewMode]);
+  const activeBlueprint = universityBlueprint ?? ACHARYA_UNIVERSITY_BLUEPRINT;
+  const egressBinding = useMemo(
+    () => resolveScenarioBinding(initialScenario.id, activeBlueprint),
+    [initialScenario.id, activeBlueprint],
+  );
+  const hydratedInitialScenario = useMemo(
+    () => applyUniversityToScenarioConfig(initialScenario, activeBlueprint),
+    [initialScenario, activeBlueprint],
+  );
+
   // Scenario state copy
   const [scenarioState, setScenarioState] = useState<InteractiveScenarioConfig>(() =>
-    JSON.parse(JSON.stringify(initialScenario)),
+    JSON.parse(JSON.stringify(hydratedInitialScenario)),
   );
+  const [egressRuntimeResult, setEgressRuntimeResult] = useState<EgressRuntimeResult | null>(null);
+  const [egressPlaybackCounts, setEgressPlaybackCounts] = useState<
+    PlaybackSnapshot["counts"] | null
+  >(null);
 
   // Simulation execution lifecycle
   const [simStatus, setSimStatus] = useState<SimulationState>("idle");
@@ -100,12 +146,17 @@ export function SimulationWorkspace({
     "objectives",
   );
 
-  // Multi-occupant cohort state (Layer C)
-  const [occupants, setOccupants] = useState<SimulatedOccupant[]>(() => {
-    return initialScenario.occupants && initialScenario.occupants.length > 0
-      ? JSON.parse(JSON.stringify(initialScenario.occupants))
-      : JSON.parse(JSON.stringify(DEFAULT_SCIENCE_LAB_OCCUPANTS));
-  });
+  // Multi-occupant cohort state synchronized 1:1 with Egress binding occupancy
+  const initialBaseOccupants = useMemo(
+    () =>
+      initialScenario.occupants && initialScenario.occupants.length > 0
+        ? initialScenario.occupants
+        : DEFAULT_SCIENCE_LAB_OCCUPANTS,
+    [initialScenario.occupants],
+  );
+  const [occupants, setOccupants] = useState<SimulatedOccupant[]>(() =>
+    buildCohortOccupantsForBinding(egressBinding, initialBaseOccupants),
+  );
 
   // 2D Flow Field & Agent Physics Engine References
   const flowFieldRef = useRef<FlowFieldGrid | null>(null);
@@ -116,9 +167,7 @@ export function SimulationWorkspace({
   const agentEngineRef = useRef<EvacuationAgentEngine | null>(null);
   if (!agentEngineRef.current) {
     agentEngineRef.current = new EvacuationAgentEngine(
-      initialScenario.occupants && initialScenario.occupants.length > 0
-        ? initialScenario.occupants
-        : DEFAULT_SCIENCE_LAB_OCCUPANTS,
+      buildCohortOccupantsForBinding(egressBinding, initialBaseOccupants),
     );
   }
 
@@ -238,7 +287,7 @@ export function SimulationWorkspace({
       id: "log_init",
       timestamp: "00:00",
       source: "ENGINE",
-      message: `Scenario '${initialScenario.title}' loaded in demonstration mode. Facility: ${initialScenario.buildingName || "Chemistry Laboratory Block"}.`,
+      message: `Scenario '${hydratedInitialScenario.title}' loaded for ${activeBlueprint.institutionName}. Facility: ${activeBlueprint.buildingName} (${egressBinding.startingRoom.name}).`,
       severity: "info",
     },
   ]);
@@ -283,11 +332,35 @@ export function SimulationWorkspace({
     );
   }, [stairwellABlocked]);
 
-  // Evacuation Metrics calculation
+  // Unified Evacuation Metrics (Roster headcount + Egress trajectory synced 1:1)
   const totalOccupants = occupants.length;
-  const evacuatedCount = occupants.filter((o) => o.status === "reached_muster").length;
+  const rosterEvacuatedCount = occupants.filter((o) => o.status === "reached_muster").length;
+  const evacuatedCount = Math.min(
+    totalOccupants,
+    Math.max(rosterEvacuatedCount, egressPlaybackCounts?.out ?? 0),
+  );
   const remainingCount = totalOccupants - evacuatedCount;
-  const evacuationPercentage = Math.round((evacuatedCount / totalOccupants) * 100);
+  const evacuationPercentage =
+    totalOccupants > 0 ? Math.round((evacuatedCount / totalOccupants) * 100) : 0;
+
+  const computedRouteDistanceM = useMemo(() => {
+    const traced = egressRuntimeResult?.tracedRoutesByRoomId[egressBinding.startingRoom.id];
+    return computeRouteDistanceMeters(traced?.waypoints);
+  }, [egressRuntimeResult, egressBinding.startingRoom.id]);
+
+  const routeStatusLabel = useMemo(() => {
+    if (activeBlueprint.id === "acharya-university" && scenarioState.id === "sim-2") {
+      return stairwellABlocked ? "Bypass (78m)" : "Optimal (52m)";
+    }
+    const dist = computedRouteDistanceM ?? Math.max(12, Math.round(dijkstraResult.totalDistance));
+    return stairwellABlocked ? `Bypass (${dist}m)` : `Optimal (${dist}m)`;
+  }, [
+    activeBlueprint.id,
+    scenarioState.id,
+    stairwellABlocked,
+    computedRouteDistanceM,
+    dijkstraResult.totalDistance,
+  ]);
 
   // Helper to mark an objective complete
   const markObjectiveComplete = useCallback(
@@ -361,7 +434,7 @@ export function SimulationWorkspace({
       setInteractionState((prev) => ({ ...prev, labStudentEvacuated: true }));
       markObjectiveComplete(
         autoMusterObjId,
-        "All 8 cohort occupants successfully reached Central Lawn Muster Area.",
+        `All ${totalOccupants} cohort occupants successfully reached ${scenarioState.musterPointName ?? egressBinding.musterPoint.name}.`,
       );
     }
   }, [adapter, evacuatedCount, totalOccupants, labStudentEvacuated, markObjectiveComplete]);
@@ -538,27 +611,55 @@ export function SimulationWorkspace({
     addLog("Simulation resumed.", "CONTROLLER", "info");
   };
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setSimStatus("idle");
     setElapsedSeconds(0);
-    setScenarioState(JSON.parse(JSON.stringify(initialScenario)));
-    setInteractionState(getInitialInteractionState(initialScenario.id));
+    setScenarioState(JSON.parse(JSON.stringify(hydratedInitialScenario)));
+    setInteractionState(getInitialInteractionState(hydratedInitialScenario.id));
     setSelectedObjectId(null);
     setResultSummary(null);
     setFailureState(null);
     setResetCounter((c) => c + 1);
     hasSavedCurrentRunRef.current = false;
     setErrorMessage(null);
-    // Reset flow field and agent engine
+    // Reset flow field and agent engine cleanly matching active blueprint headcount
     flowFieldRef.current?.setStairwellABlocked(false);
-    const resetOccupants =
-      initialScenario.occupants && initialScenario.occupants.length > 0
-        ? JSON.parse(JSON.stringify(initialScenario.occupants))
-        : JSON.parse(JSON.stringify(DEFAULT_SCIENCE_LAB_OCCUPANTS));
+    setEgressPlaybackCounts(null);
+    const resetOccupants = buildCohortOccupantsForBinding(egressBinding, initialBaseOccupants);
     agentEngineRef.current?.resetAgents(resetOccupants);
     setOccupants(agentEngineRef.current?.getOccupants() || resetOccupants);
-    addLog("Simulation drill reset to initial state.", "CONTROLLER", "warning");
-  };
+    addLog(
+      `Simulation drill reset for ${activeBlueprint.institutionName} (${activeBlueprint.buildingName}).`,
+      "CONTROLLER",
+      "warning",
+    );
+  }, [
+    hydratedInitialScenario,
+    egressBinding,
+    initialBaseOccupants,
+    activeBlueprint.institutionName,
+    activeBlueprint.buildingName,
+    addLog,
+  ]);
+
+  // Reset all simulation state cleanly if parent switches university or scenario
+  const prevBindingKeyRef = useRef<string>(`${initialScenario.id}::${activeBlueprint.id}`);
+  useEffect(() => {
+    const nextKey = `${initialScenario.id}::${activeBlueprint.id}`;
+    if (prevBindingKeyRef.current !== nextKey) {
+      prevBindingKeyRef.current = nextKey;
+      handleReset();
+    }
+  }, [initialScenario.id, activeBlueprint.id, handleReset]);
+
+  const egressInitialEdits = useMemo(
+    () => deriveEgressEditsFromInteraction(egressBinding, interactionState),
+    [egressBinding, interactionState],
+  );
+  const activeFireConfig = useMemo(
+    () => resolveActiveFireConfig(egressBinding, interactionState),
+    [egressBinding, interactionState],
+  );
 
   // Progress Calculations
   const completedObjectivesCount = scenarioState.objectives.filter((o) => o.completed).length;
@@ -692,12 +793,12 @@ export function SimulationWorkspace({
             <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono hidden sm:flex">
               <span className="flex items-center gap-1 text-slate-300">
                 <Building className="size-3 text-slate-400" />
-                {scenarioState.buildingName || "Chemistry Laboratory Block"}
+                {scenarioState.buildingName || activeBlueprint.buildingName}
               </span>
               <span>·</span>
               <span className="flex items-center gap-1 text-slate-400">
                 <MapPin className="size-3 text-slate-500" />
-                {scenarioState.campusName || "Central Campus, Anekal"}
+                {scenarioState.campusName || activeBlueprint.campusName}
               </span>
             </div>
           </div>
@@ -826,144 +927,210 @@ export function SimulationWorkspace({
 
       {/* Main Workspace Body: 2 Columns */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1680px] w-full mx-auto">
-        {/* Left Column: Dominant Digital Twin Map & Checkpoints & Event Stream */}
+        {/* Left Column: ONE Unified Egress Building Stage + Integrated Scenario Controls & Checkpoints */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          {/* Visual Digital Twin Canvas */}
-          <div className="w-full">
-            {scenarioState.canvasType === "science_lab" && (
-              <ScienceLabFireCanvas
-                smokePpm={smokeSensor?.currentReading ?? 310}
-                tempC={tempSensor?.currentReading ?? 58.5}
-                doorClosed={doorClosed}
-                mcpActive={mcpActive}
-                fumeHoodOn={fumeHoodOn}
-                extinguisherReady={extinguisherReady}
-                burnerIsolated={burnerIsolated}
-                studentEvacuated={labStudentEvacuated}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-                occupants={occupants}
-                stairwellABlocked={stairwellABlocked}
-                activePath={dijkstraResult.path}
-                routeDistanceMeters={dijkstraResult.totalDistance}
-                buildingName={scenarioState.buildingName ?? "Chemistry Laboratory Block"}
-                floorName={scenarioState.floorName ?? "Ground Floor"}
-                startingRoom={scenarioState.startingRoom ?? "Chemistry Lab 304"}
-                musterPointName={scenarioState.musterPointName ?? "Central Lawn Muster Area"}
-                isDemonstrationLayout={scenarioState.isDemonstrationLayout ?? true}
-                onToggleStairwellABlock={handleToggleStairwellABlock}
-                variant={scenarioState.id === "sim-1" ? "classroom" : "science_lab"}
-                roomSealed={roomSealed}
-                sportsFieldMustered={sportsFieldMustered}
-                smokeSensorId={smokeSensor?.sensorId}
-                tempSensorId={tempSensor?.sensorId}
-              />
-            )}
+          <div className="w-full" data-testid="unified-simulation-stage">
+            <EgressFloorCanvas
+              key={`${scenarioState.id}::${activeBlueprint.id}::${resetCounter}`}
+              blueprint={activeBlueprint}
+              binding={egressBinding}
+              initialEdits={egressInitialEdits}
+              {...(activeFireConfig ? { fireConfig: activeFireConfig } : {})}
+              hazardMarkers={egressBinding.hazardMarkers}
+              occupancyByRoomId={egressBinding.occupancyByRoomId}
+              durationS={egressBinding.durationS}
+              alarmTimeS={egressBinding.alarmTimeS}
+              initialSelectedRoomId={egressBinding.startingRoom.id}
+              preferSynchronous={preferSynchronousEgress ?? typeof Worker === "undefined"}
+              controlledMode={true}
+              externalIsPlaying={simStatus === "running"}
+              externalTimeS={elapsedSeconds}
+              scenarioTitle={scenarioState.title}
+              interactionState={interactionState}
+              {...(smokeSensor ? { smokePpm: smokeSensor.currentReading } : {})}
+              {...(pgaSensor ? { pgaG: pgaSensor.currentReading } : {})}
+              {...(waterSensor ? { waterLevelCm: waterSensor.currentReading } : {})}
+              {...(windSensor ? { windKmh: windSensor.currentReading } : {})}
+              onObjectInteract={handleCanvasObjectClick}
+              {...(resolvedInitialViewMode ? { initialViewMode: resolvedInitialViewMode } : {})}
+              onRunUpdate={setEgressRuntimeResult}
+              onPlaybackCountsChange={setEgressPlaybackCounts}
+              scenarioActionDeck={
+                <>
+                  {scenarioState.canvasType === "science_lab" && (
+                    <ScienceLabFireCanvas
+                      compactUnifiedMode={true}
+                      smokePpm={smokeSensor?.currentReading ?? 310}
+                      tempC={tempSensor?.currentReading ?? 58.5}
+                      doorClosed={doorClosed}
+                      mcpActive={mcpActive}
+                      fumeHoodOn={fumeHoodOn}
+                      extinguisherReady={extinguisherReady}
+                      burnerIsolated={burnerIsolated}
+                      studentEvacuated={labStudentEvacuated}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                      occupants={occupants}
+                      stairwellABlocked={stairwellABlocked}
+                      activePath={dijkstraResult.path}
+                      routeDistanceMeters={
+                        activeBlueprint.id === "acharya-university"
+                          ? dijkstraResult.totalDistance
+                          : (computedRouteDistanceM ?? Math.round(dijkstraResult.totalDistance))
+                      }
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      floorName={scenarioState.floorName ?? egressBinding.startingFloor.name}
+                      startingRoom={scenarioState.startingRoom ?? egressBinding.startingRoom.name}
+                      musterPointName={
+                        scenarioState.musterPointName ??
+                        (egressBinding.targetRoom?.name ?? egressBinding.musterPoint.name)
+                      }
+                      isDemonstrationLayout={scenarioState.isDemonstrationLayout ?? true}
+                      onToggleStairwellABlock={handleToggleStairwellABlock}
+                      variant={scenarioState.id === "sim-1" ? "classroom" : "science_lab"}
+                      roomSealed={roomSealed}
+                      sportsFieldMustered={sportsFieldMustered}
+                      smokeSensorId={smokeSensor?.sensorId}
+                      tempSensorId={tempSensor?.sensorId}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "blocked_stairwell" && (
-              <BlockedStairwellCanvas
-                stairwellABlocked={stairwellABlocked}
-                onToggleStairwellABlock={() => handleToggleStairwellABlock()}
-                selectedNodeId={selectedObjectId}
-                onNodeClick={handleCanvasObjectClick}
-                studentCurrentNode={studentGraphNode}
-                variant={scenarioState.id === "sim-4" ? "library_atrium" : "stairwell"}
-                smokePpm={smokeSensor?.currentReading}
-              />
-            )}
+                  {scenarioState.canvasType === "blocked_stairwell" && (
+                    <BlockedStairwellCanvas
+                      compactUnifiedMode={true}
+                      stairwellABlocked={stairwellABlocked}
+                      onToggleStairwellABlock={() => handleToggleStairwellABlock()}
+                      selectedNodeId={selectedObjectId}
+                      onNodeClick={handleCanvasObjectClick}
+                      studentCurrentNode={studentGraphNode}
+                      variant={scenarioState.id === "sim-4" ? "library_atrium" : "stairwell"}
+                      smokePpm={smokeSensor?.currentReading}
+                      {...(activeBlueprint.id !== "acharya-university"
+                        ? {
+                            startingRoom: egressBinding.startingRoom.name,
+                            musterPointName: egressBinding.musterPoint.name,
+                            primaryStairName: egressBinding.startingFloor.rooms.find(
+                              (r) => r.kind === "stair",
+                            )?.name,
+                            bypassStairName: egressBinding.startingFloor.rooms.filter(
+                              (r) => r.kind === "stair",
+                            )[1]?.name,
+                          }
+                        : {})}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "earthquake_classroom" && (
-              <EarthquakeClassroomCanvas
-                pgaG={pgaSensor?.currentReading ?? 0.38}
-                isShaking={simStatus === "running"}
-                studentDCHProtected={studentDCHProtected}
-                doorWedgedOpen={doorWedgedOpen}
-                powerIsolated={quakePowerIsolated}
-                evacuatedToField={evacuatedToField}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-                variant={scenarioState.id === "sim-quake-2" ? "campus_exterior" : "classroom"}
-                facadeInspected={facadeInspected}
-                centerGroundMustered={centerGroundMustered}
-              />
-            )}
+                  {scenarioState.canvasType === "earthquake_classroom" && (
+                    <EarthquakeClassroomCanvas
+                      compactUnifiedMode={true}
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      startingRoom={egressBinding.startingRoom.name}
+                      musterPointName={egressBinding.musterPoint.name}
+                      pgaG={pgaSensor?.currentReading ?? 0.38}
+                      isShaking={simStatus === "running"}
+                      studentDCHProtected={studentDCHProtected}
+                      doorWedgedOpen={doorWedgedOpen}
+                      powerIsolated={quakePowerIsolated}
+                      evacuatedToField={evacuatedToField}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                      variant={scenarioState.id === "sim-quake-2" ? "campus_exterior" : "classroom"}
+                      facadeInspected={facadeInspected}
+                      centerGroundMustered={centerGroundMustered}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "campus_flood" && (
-              <CampusFloodCanvas
-                waterLevelCm={waterSensor?.currentReading ?? 68}
-                rainfallMmHr={rainSensor?.currentReading ?? 85}
-                sandbagsDeployed={sandbagsDeployed}
-                basementPowerIsolated={basementPowerIsolated}
-                drainCleared={drainCleared}
-                studentAtRefuge={studentAtRefuge}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-                variant={
-                  scenarioState.id === "sim-flood-2" ? "basement_workshop" : "exterior_culvert"
-                }
-                machineryPowerIsolated={machineryPowerIsolated}
-                firstFloorReached={firstFloorReached}
-              />
-            )}
+                  {scenarioState.canvasType === "campus_flood" && (
+                    <CampusFloodCanvas
+                      compactUnifiedMode={true}
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      targetRoomName={egressBinding.targetRoom?.name}
+                      waterLevelCm={waterSensor?.currentReading ?? 68}
+                      rainfallMmHr={rainSensor?.currentReading ?? 85}
+                      sandbagsDeployed={sandbagsDeployed}
+                      basementPowerIsolated={basementPowerIsolated}
+                      drainCleared={drainCleared}
+                      studentAtRefuge={studentAtRefuge}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                      variant={
+                        scenarioState.id === "sim-flood-2" ? "basement_workshop" : "exterior_culvert"
+                      }
+                      machineryPowerIsolated={machineryPowerIsolated}
+                      firstFloorReached={firstFloorReached}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "cyclone_shelter" && (
-              <CycloneShelterCanvas
-                windKmh={windSensor?.currentReading ?? 135}
-                windStatus={windSensor?.status ?? "critical"}
-                shuttersSecured={shuttersSecured}
-                glassPerimeterFlagged={glassPerimeterFlagged}
-                interiorSheltered={interiorSheltered}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-              />
-            )}
+                  {scenarioState.canvasType === "cyclone_shelter" && (
+                    <CycloneShelterCanvas
+                      compactUnifiedMode={true}
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      windKmh={windSensor?.currentReading ?? 135}
+                      windStatus={windSensor?.status ?? "critical"}
+                      shuttersSecured={shuttersSecured}
+                      glassPerimeterFlagged={glassPerimeterFlagged}
+                      interiorSheltered={interiorSheltered}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "post_cyclone_egress" && (
-              <PostCycloneEgressCanvas
-                powerAmps={powerSensor?.currentReading ?? 42}
-                powerStatus={powerSensor?.status ?? "critical"}
-                exclusionPerimeterSet={exclusionPerimeterSet}
-                obstructionReported={obstructionReported}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-              />
-            )}
+                  {scenarioState.canvasType === "post_cyclone_egress" && (
+                    <PostCycloneEgressCanvas
+                      compactUnifiedMode={true}
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      powerAmps={powerSensor?.currentReading ?? 42}
+                      powerStatus={powerSensor?.status ?? "critical"}
+                      exclusionPerimeterSet={exclusionPerimeterSet}
+                      obstructionReported={obstructionReported}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "chemical_triage" && (
-              <ChemicalTriageCanvas
-                vaporPpm={smokeSensor?.currentReading ?? 220}
-                vaporStatus={smokeSensor?.status ?? "critical"}
-                vaporSourceIsolated={vaporSourceIsolated}
-                eyewashActivated={eyewashActivated}
-                eyewashMinutes={eyewashMinutes}
-                eyewashCompleted={eyewashCompleted}
-                casualtyInFreshAir={casualtyInFreshAir}
-                onObjectClick={handleCanvasObjectClick}
-                selectedObjectId={selectedObjectId}
-              />
-            )}
+                  {scenarioState.canvasType === "chemical_triage" && (
+                    <ChemicalTriageCanvas
+                      compactUnifiedMode={true}
+                      buildingName={scenarioState.buildingName ?? activeBlueprint.buildingName}
+                      vaporPpm={smokeSensor?.currentReading ?? 220}
+                      vaporStatus={smokeSensor?.status ?? "critical"}
+                      vaporSourceIsolated={vaporSourceIsolated}
+                      eyewashActivated={eyewashActivated}
+                      eyewashMinutes={eyewashMinutes}
+                      eyewashCompleted={eyewashCompleted}
+                      casualtyInFreshAir={casualtyInFreshAir}
+                      onObjectClick={handleCanvasObjectClick}
+                      selectedObjectId={selectedObjectId}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "emergency_dispatch" && (
-              <EmergencyDispatchCanvas
-                commsPercent={commsSensor?.currentReading ?? 68}
-                commsStatus={commsSensor?.status ?? "warning"}
-                dispatchSubmitted={dispatchSubmitted}
-                gate1EscortAssigned={gate1EscortAssigned}
-                resetCounter={resetCounter}
-                onObjectClick={handleCanvasObjectClick}
-                onSyncDispatchValidity={handleSyncDispatchValidity}
-              />
-            )}
+                  {scenarioState.canvasType === "emergency_dispatch" && (
+                    <EmergencyDispatchCanvas
+                      compactUnifiedMode={true}
+                      commsPercent={commsSensor?.currentReading ?? 68}
+                      commsStatus={commsSensor?.status ?? "warning"}
+                      dispatchSubmitted={dispatchSubmitted}
+                      gate1EscortAssigned={gate1EscortAssigned}
+                      resetCounter={resetCounter}
+                      onObjectClick={handleCanvasObjectClick}
+                      onSyncDispatchValidity={handleSyncDispatchValidity}
+                      musterPointName={egressBinding.musterPoint.name}
+                    />
+                  )}
 
-            {scenarioState.canvasType === "generic_hazard" && (
-              <BlockedStairwellCanvas
-                stairwellABlocked={stairwellABlocked}
-                onToggleStairwellABlock={() => handleToggleStairwellABlock()}
-                selectedNodeId={selectedObjectId}
-                onNodeClick={handleCanvasObjectClick}
-                studentCurrentNode={studentGraphNode}
-              />
-            )}
+                  {scenarioState.canvasType === "generic_hazard" && (
+                    <BlockedStairwellCanvas
+                      compactUnifiedMode={true}
+                      stairwellABlocked={stairwellABlocked}
+                      onToggleStairwellABlock={() => handleToggleStairwellABlock()}
+                      selectedNodeId={selectedObjectId}
+                      onNodeClick={handleCanvasObjectClick}
+                      studentCurrentNode={studentGraphNode}
+                    />
+                  )}
+                </>
+              }
+            />
           </div>
 
           {/* Interactive Decision Checkpoints Card */}
@@ -1242,7 +1409,7 @@ export function SimulationWorkspace({
                   className="font-bold text-slate-200 text-xs block truncate"
                   data-testid="route-clearance-status"
                 >
-                  {stairwellABlocked ? "Bypass (78m)" : "Optimal (52m)"}
+                  {routeStatusLabel}
                 </span>
               </div>
             </div>

@@ -121,7 +121,7 @@ export function QuickAccessModals({ activeModal, onClose }: QuickAccessModalsPro
                   </span>
                 </div>
                 <p className="text-xs text-slate-500">
-                  Direct communication channels for Alliance University – Central Campus safety
+                  Direct communication channels for Acharya – Central Campus safety
                   personnel (Awaiting campus verification for verified extension directory)
                 </p>
               </div>
@@ -138,7 +138,7 @@ export function QuickAccessModals({ activeModal, onClose }: QuickAccessModalsPro
                   tone: "blue",
                 },
                 {
-                  name: "Alliance University Health Centre",
+                  name: "Acharya Health Centre",
                   role: "Campus Health & First Aid Clinic",
                   ext: "Simulated Ext. 102",
                   phone: "Awaiting campus verification",
@@ -298,7 +298,7 @@ export function QuickAccessModals({ activeModal, onClose }: QuickAccessModalsPro
                 </div>
                 <p className="text-xs text-slate-500">
                   Demonstration Standard Operating Procedures for Laboratories & Corridors (Awaiting
-                  campus verification for Alliance University campus architectural mapping)
+                  campus verification for Acharya campus architectural mapping)
                 </p>
               </div>
             </div>
@@ -379,7 +379,7 @@ export function QuickAccessModals({ activeModal, onClose }: QuickAccessModalsPro
                   </li>
                   <li>Cover with sterile, non-adherent dressing or clean plastic wrap.</li>
                   <li>
-                    Report immediately to Alliance University Health Centre (Awaiting campus
+                    Report immediately to Acharya Health Centre (Awaiting campus
                     verification for room number).
                   </li>
                 </ul>

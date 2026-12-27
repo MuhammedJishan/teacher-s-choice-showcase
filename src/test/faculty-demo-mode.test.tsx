@@ -122,7 +122,7 @@ describe("ReadySphere — Faculty Demo Mode (Presentation Build)", () => {
 
     // 2. Demo Persona Indicator
     expect(screen.getAllByText(/Dr\. Kavita Rao/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Alliance University/i)).toBeDefined();
+    expect(screen.getByText(/Acharya/i)).toBeDefined();
 
     // 3. Stat Cards on Overview
     expect(screen.getByText("Sample Students")).toBeDefined();

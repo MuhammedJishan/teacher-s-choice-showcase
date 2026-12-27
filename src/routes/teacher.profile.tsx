@@ -84,7 +84,7 @@ function TeacherProfilePage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700">Institutional Email</Label>
               <Input
-                defaultValue="kavita.rao@alliance.edu.in"
+                defaultValue="kavita.rao@acharya.edu.in"
                 className="rounded-xl border-slate-200 focus-visible:ring-blue-600"
               />
             </div>

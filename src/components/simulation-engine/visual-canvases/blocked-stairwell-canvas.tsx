@@ -33,6 +33,11 @@ interface BlockedStairwellCanvasProps {
   onEvacuateStep?: () => void;
   variant?: "stairwell" | "library_atrium" | undefined;
   smokePpm?: number | undefined;
+  compactUnifiedMode?: boolean | undefined;
+  startingRoom?: string | undefined;
+  primaryStairName?: string | undefined;
+  bypassStairName?: string | undefined;
+  musterPointName?: string | undefined;
 }
 
 export function BlockedStairwellCanvas({
@@ -43,8 +48,17 @@ export function BlockedStairwellCanvas({
   studentCurrentNode = "node_lab304",
   variant = "stairwell",
   smokePpm = 380,
+  compactUnifiedMode = false,
+  startingRoom,
+  primaryStairName,
+  bypassStairName,
+  musterPointName,
 }: BlockedStairwellCanvasProps) {
   const isLibrary = variant === "library_atrium";
+  const resolvedOrigin = startingRoom ?? (isLibrary ? "Atrium" : "Lab 304");
+  const resolvedPrimaryStair = primaryStairName ?? (isLibrary ? "Central Open Stair" : "North Stairwell A");
+  const resolvedBypassStair = bypassStairName ?? (isLibrary ? "Isolated Fire Stair" : "South Stairwell B");
+  const resolvedMuster = musterPointName ?? (isLibrary ? "East Courtyard" : "Central Lawn Safe Zone");
 
   // Demonstration nodes for either Lab Stairwell (sim-3) or Library Atrium (sim-4)
   const nodes: GraphNode[] = useMemo(
@@ -53,7 +67,7 @@ export function BlockedStairwellCanvas({
         ? [
             {
               id: "node_library_atrium",
-              label: "Atrium",
+              label: resolvedOrigin,
               sublabel: "2nd Floor Origin",
               x: 120,
               y: 220,
@@ -63,7 +77,7 @@ export function BlockedStairwellCanvas({
             },
             {
               id: "node_central_open_stair",
-              label: "Central Open Stair",
+              label: resolvedPrimaryStair,
               sublabel: stairwellABlocked ? "BYPASSED (Smoked Chimney)" : "Smoked Open Stair",
               x: 370,
               y: 125,
@@ -73,7 +87,7 @@ export function BlockedStairwellCanvas({
             },
             {
               id: "node_isolated_fire_stair",
-              label: "Isolated Fire Stair",
+              label: resolvedBypassStair,
               sublabel: "Protected Fire Exit Stair",
               x: 370,
               y: 330,
@@ -82,7 +96,7 @@ export function BlockedStairwellCanvas({
             },
             {
               id: "node_ground_reading_room",
-              label: "Ground Reading Room",
+              label: startingRoom ? "Ground Exit Concourse" : "Ground Reading Room",
               sublabel: "Emergency Exit Door",
               x: 640,
               y: 225,
@@ -90,8 +104,8 @@ export function BlockedStairwellCanvas({
             },
             {
               id: "node_east_courtyard",
-              label: "East Courtyard",
-              sublabel: "Library Assembly Point",
+              label: resolvedMuster,
+              sublabel: "Assembly Point",
               x: 830,
               y: 225,
               isDestination: true,
@@ -157,14 +171,14 @@ export function BlockedStairwellCanvas({
             },
             {
               id: "node_muster",
-              label: "Muster Point",
-              sublabel: "Central Lawn Safe Zone",
+              label: resolvedMuster,
+              sublabel: "Assembly Safe Zone",
               x: 840,
               y: 230,
               isDestination: true,
             },
           ],
-    [stairwellABlocked, isLibrary],
+    [stairwellABlocked, isLibrary, resolvedOrigin, resolvedPrimaryStair, resolvedBypassStair, resolvedMuster],
   );
 
   const edges: GraphEdge[] = useMemo(
@@ -296,9 +310,39 @@ export function BlockedStairwellCanvas({
         </div>
       </div>
 
-      {/* SVG Canvas for Graph Visualization */}
-      <div className="relative w-full bg-slate-950 p-2 sm:p-4">
-        <svg viewBox="0 0 920 440" className="w-full h-auto min-h-[340px] max-h-[480px]">
+      {/* Graph / Corridor Nodes Controls (Unified compact strip or Standalone SVG) */}
+      <div className="relative w-full bg-slate-950 p-3">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {nodes.map((node) => {
+              const blockedId = isLibrary ? "node_central_open_stair" : "node_stairwell_a";
+              const isSelected = selectedNodeId === node.id || studentCurrentNode === node.id;
+              return (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => {
+                    if (node.id === blockedId) {
+                      onToggleStairwellABlock();
+                    }
+                    onNodeClick?.(node.id);
+                  }}
+                  data-testid={`graph-node-${node.id}`}
+                  className={`rounded-lg border px-2.5 py-1 text-left font-semibold transition-colors ${
+                    node.blocked
+                      ? "border-red-500/70 bg-red-950/60 text-red-200"
+                      : isSelected
+                        ? "border-blue-500 bg-blue-950/60 text-blue-200"
+                        : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                  }`}
+                >
+                  {node.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <svg viewBox="0 0 920 440" className="w-full h-auto min-h-[340px] max-h-[480px]">
           <defs>
             {/* Grid pattern */}
             <pattern id="graph-grid" width="30" height="30" patternUnits="userSpaceOnUse">
@@ -593,7 +637,8 @@ export function BlockedStairwellCanvas({
               </g>
             );
           })}
-        </svg>
+          </svg>
+        )}
       </div>
 
       {/* Bottom Path Calculation Info Bar */}

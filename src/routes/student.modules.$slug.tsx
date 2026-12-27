@@ -745,12 +745,11 @@ function FireSafetyCentre() {
         </ol>
       </Panel>
 
-      {/* Capstone Prototype Disclaimer */}
+      {/* Educational Simulation Disclaimer */}
       <div className="rounded-2xl border border-slate-200/80 bg-slate-100/60 p-4 text-center">
         <p className="text-xs text-slate-600">
-          <b>ReadySphere</b> · B.Tech CSE Capstone Project (Approx. 40–50% Developed). Demonstrating
-          fire hazard identification, extinguisher awareness, and simulated emergency response
-          protocols for academic evaluation.
+          <b>ReadySphere</b> · Campus Disaster Preparedness Training Platform. Demonstrating fire
+          hazard identification, extinguisher awareness, and simulated emergency response protocols.
         </p>
       </div>
     </div>

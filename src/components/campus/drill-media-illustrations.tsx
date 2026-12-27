@@ -430,7 +430,7 @@ export function CampusSafetyReviewIllustration({ className = "" }: { className?:
 
       {/* Clipboard Header */}
       <text x="65" y="60" fill="#0f172a" fontSize="10" fontWeight="900">
-        ALLIANCE CAMPUS AUDIT
+        ACHARYA CAMPUS AUDIT
       </text>
       <text x="65" y="72" fill="#64748b" fontSize="7">
         Central Campus · Term Safety Review
@@ -568,7 +568,7 @@ export function EvacuationMusterIllustration({ className = "" }: { className?: s
           ASSEMBLY ZONE
         </text>
         <text x="52" y="44" fill="#ffffff" fontSize="7" textAnchor="middle">
-          ALLIANCE CENTRAL
+          ACHARYA CENTRAL
         </text>
       </g>
 

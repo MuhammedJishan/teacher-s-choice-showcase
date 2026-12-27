@@ -13,6 +13,8 @@ interface PostCycloneEgressCanvasProps {
   obstructionReported: boolean;
   onObjectClick: (objectId: string) => void;
   selectedObjectId?: string | null;
+  buildingName?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function PostCycloneEgressCanvas({
@@ -22,6 +24,8 @@ export function PostCycloneEgressCanvas({
   obstructionReported,
   onObjectClick,
   selectedObjectId,
+  buildingName = "Campus Perimeter Grounds",
+  compactUnifiedMode = false,
 }: PostCycloneEgressCanvasProps) {
   const pwrColors =
     powerStatus === "critical"
@@ -40,7 +44,7 @@ export function PostCycloneEgressCanvas({
         <div className="flex items-center gap-2">
           <Zap className="size-4 text-amber-400" />
           <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100">
-            Campus Perimeter Road &amp; Athletic Field — Post-Cyclone Egress
+            {buildingName} — Post-Cyclone Electrical &amp; Perimeter Controls
           </span>
         </div>
 
@@ -65,10 +69,38 @@ export function PostCycloneEgressCanvas({
         </div>
       </div>
 
-      {/* Perimeter Grounds SVG */}
-      <div className="relative p-3 sm:p-4 bg-slate-950">
-        <svg
-          viewBox="0 0 820 380"
+      {/* Perimeter Controls (Compact Unified Chips or Standalone SVG) */}
+      <div className="relative p-3 bg-slate-950">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("establish_exclusion_perimeter")}
+              data-testid="interactive-exclusion-perimeter"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                exclusionPerimeterSet
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-amber-500/70 bg-amber-950/40 text-amber-200"
+              }`}
+            >
+              10m Conductor Exclusion Buffer: {exclusionPerimeterSet ? "Active ✓" : "Unmarked"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("report_obstructions")}
+              data-testid="interactive-tree-obstruction"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                obstructionReported
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Fallen Tree / Gate Obstruction: {obstructionReported ? "Reported ✓" : "Inspect"}
+            </button>
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 820 380"
           className="w-full h-auto rounded-xl border border-slate-800/80 bg-slate-900/60"
           role="img"
           aria-label="Post-Cyclone Campus Perimeter Grounds and Downed Power Line Exclusion Map"
@@ -250,7 +282,8 @@ export function PostCycloneEgressCanvas({
               ? "✓ VERIFIED BYPASS ROUTE: Athletic Field Clear of 10m Live Conductor & Debris"
               : "Designated Safe Bypass Route via Athletic Field (>10m Clear of Conductor)"}
           </text>
-        </svg>
+          </svg>
+        )}
 
         {/* Footer Controls */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2.5">

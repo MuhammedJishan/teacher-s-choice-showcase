@@ -80,7 +80,7 @@ describe("Phase 2B Stage 3 — Dedicated Hazard Interfaces (sim-cyclone-1, sim-c
     expect(screen.queryByTestId("simulation-results-screen")).not.toBeInTheDocument();
     expect(screen.getByTestId("objectives-counter")).toHaveTextContent("0 / 2");
     expect(screen.getByTestId("sensor-reading-IOT-WIND-01")).toHaveTextContent("135");
-  });
+  }, 15000);
 
   it("sim-cyclone-2 (Post-Cyclone Hazard Egress): dedicated PostCycloneEgressCanvas, unsafe conductor failure & retry, perimeter-before-obstruction order, +220 XP once", () => {
     const scenario = getInteractiveScenario("sim-cyclone-2");

@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Building2,
-  MapPin,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
@@ -11,21 +10,37 @@ import {
   School,
   Globe2,
   Clock,
-  Sparkles,
+  GraduationCap,
+  XCircle,
 } from "lucide-react";
 import { Logo } from "@/components/app-shell";
 import { useAuth } from "@/lib/auth-context";
 import type { InstitutionType } from "@/lib/supabase";
+import {
+  listVerifiedInstitutionsDirectory,
+  requestStudentInstitutionMembership,
+  type DirectoryInstitutionWithCampuses,
+} from "@/lib/egress/membership-repository";
+import { PlatformInstitutionReviewPanel } from "@/components/admin/PlatformInstitutionReviewPanel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/onboarding")({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { mode?: "register" | "join" | "platform" | undefined } => {
+    const raw = search["mode"];
+    if (raw === "join" || raw === "platform" || raw === "register") {
+      return { mode: raw };
+    }
+    return {};
+  },
   head: () => ({
     meta: [
-      { title: "Register Educational Institution · ReadySphere" },
+      { title: "Institution Onboarding & Student Enrollment · ReadySphere" },
       {
         name: "description",
         content:
-          "Register your school, college, or university for ReadySphere campus disaster preparedness education.",
+          "Request student institutional membership or register your school, college, or university on ReadySphere.",
       },
     ],
   }),
@@ -33,8 +48,99 @@ export const Route = createFileRoute("/onboarding")({
 });
 
 function InstitutionOnboardingPage() {
+  const { mode: searchMode } = Route.useSearch();
   const navigate = useNavigate();
-  const { user, memberships, registerInstitution, isConfigured } = useAuth();
+  const { user, memberships, registerInstitution, refreshProfile, isConfigured, isPlatformAdmin } =
+    useAuth();
+
+  const [activeMode, setActiveMode] = useState<"register" | "join" | "platform">(
+    searchMode === "join"
+      ? "join"
+      : searchMode === "platform" && isPlatformAdmin
+        ? "platform"
+        : "register",
+  );
+
+  // Student Join Institution state
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [directoryEntries, setDirectoryEntries] = useState<DirectoryInstitutionWithCampuses[]>([]);
+  const [selectedJoinInstId, setSelectedJoinInstId] = useState<string>("");
+  const [selectedJoinCampusId, setSelectedJoinCampusId] = useState<string>("");
+  const [joinSubmitting, setJoinSubmitting] = useState(false);
+  const [joinFeedback, setJoinFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (searchMode === "join") setActiveMode("join");
+    else if (searchMode === "platform" && isPlatformAdmin) setActiveMode("platform");
+  }, [searchMode, isPlatformAdmin]);
+
+  useEffect(() => {
+    if (activeMode !== "join") return;
+    let cancelled = false;
+    setDirectoryLoading(true);
+    setDirectoryError(null);
+    void listVerifiedInstitutionsDirectory().then((resp) => {
+      if (cancelled) return;
+      setDirectoryLoading(false);
+      if (!resp.ok || !resp.data) {
+        setDirectoryError(resp.error ?? "Unable to load verified institution directory.");
+        return;
+      }
+      setDirectoryEntries(resp.data);
+      const first = resp.data[0];
+      if (first && !selectedJoinInstId) {
+        setSelectedJoinInstId(first.institution.id);
+        setSelectedJoinCampusId(first.campuses[0]?.id ?? "");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMode, selectedJoinInstId]);
+
+  const selectedDirectoryEntry = directoryEntries.find(
+    (entry) => entry.institution.id === selectedJoinInstId,
+  );
+
+  const handleJoinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setJoinFeedback(null);
+    if (!user) {
+      setJoinFeedback({
+        kind: "err",
+        text: "Please sign in with your student account before requesting institution membership.",
+      });
+      return;
+    }
+    if (!selectedJoinInstId) {
+      setJoinFeedback({ kind: "err", text: "Please select a verified institution to join." });
+      return;
+    }
+
+    setJoinSubmitting(true);
+    const resp = await requestStudentInstitutionMembership({
+      userId: user.id,
+      institutionId: selectedJoinInstId,
+      campusId: selectedJoinCampusId || null,
+    });
+    setJoinSubmitting(false);
+
+    if (!resp.ok) {
+      const msg = resp.error ?? "Failed to submit membership request.";
+      setJoinFeedback({ kind: "err", text: msg });
+      toast.error(msg);
+      return;
+    }
+
+    await refreshProfile();
+    const okMsg =
+      "Membership request submitted in Pending status. Your institution administrator must approve your request before building topologies unlock.";
+    setJoinFeedback({ kind: "ok", text: okMsg });
+    toast.success("Membership request submitted for administrator review.");
+  };
 
   const [name, setName] = useState("");
   const [institutionType, setInstitutionType] = useState<InstitutionType>("college");
@@ -144,6 +250,257 @@ function InstitutionOnboardingPage() {
 
       {/* Main Form Content */}
       <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12 flex-1">
+        {/* Mode Switcher: Join Existing Institution (Student) | Register Institution (Admin) | Platform Review (Platform Admin only) */}
+        <div
+          className="mb-6 flex flex-wrap gap-2"
+          data-testid="onboarding-mode-tabs"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveMode("join")}
+            data-testid="onboarding-tab-join"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeMode === "join"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <GraduationCap className="size-3.5" />
+            <span>Join Your Institution (Student Request)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveMode("register")}
+            data-testid="onboarding-tab-register"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+              activeMode === "register"
+                ? "bg-purple-700 text-white shadow-xs"
+                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            <Building2 className="size-3.5" />
+            <span>Register New Institution (Admin)</span>
+          </button>
+
+          {isPlatformAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveMode("platform")}
+              data-testid="onboarding-tab-platform"
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                activeMode === "platform"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              <ShieldCheck className="size-3.5" />
+              <span>Platform Approval Queue</span>
+            </button>
+          )}
+        </div>
+
+        {activeMode === "platform" && isPlatformAdmin ? (
+          <PlatformInstitutionReviewPanel />
+        ) : activeMode === "join" ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm space-y-6" data-testid="student-join-institution-panel">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-700 mb-3">
+                <GraduationCap className="size-3.5" />
+                <span>Student Institutional Membership Request</span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                Request Membership in Your College or University
+              </h1>
+              <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                Select your verified educational institution and campus below. Membership starts in{" "}
+                <strong>Pending</strong> status and requires explicit approval from your institution
+                administrator before private building configurations become accessible.
+              </p>
+            </div>
+
+            {!user && (
+              <div className="flex items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
+                <span>
+                  Please sign in or register a student account before submitting an institutional
+                  membership request.
+                </span>
+                <Link
+                  to="/login"
+                  search={{ redirect: "/onboarding" }}
+                  className="inline-flex shrink-0 items-center rounded-xl bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800"
+                >
+                  Sign In / Sign Up
+                </Link>
+              </div>
+            )}
+
+            {/* Existing User Membership Requests & Statuses */}
+            {user && memberships.length > 0 && (
+              <div
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5"
+                data-testid="student-memberships-status-list"
+              >
+                <p className="text-xs font-bold text-slate-800">Your Current Institutional Memberships</p>
+                <div className="space-y-2">
+                  {memberships.map((m) => (
+                    <div
+                      key={m.id}
+                      data-testid={`student-membership-item-${m.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          {m.institution?.name ?? m.institution_id}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Role: <span className="capitalize font-semibold">{m.role}</span> · Campus:{" "}
+                          {m.campus?.name ?? "Institution-Wide"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            m.status === "active"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : m.status === "pending" || m.status === "invited"
+                                ? "bg-amber-100 text-amber-900"
+                                : m.status === "rejected"
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {m.status === "active" ? (
+                            <CheckCircle2 className="size-3" />
+                          ) : m.status === "rejected" ? (
+                            <XCircle className="size-3" />
+                          ) : (
+                            <Clock className="size-3" />
+                          )}
+                          {m.status}
+                        </span>
+                        {m.status === "active" && m.institution?.verification_status === "verified" && (
+                          <Link
+                            to="/student/simulations"
+                            className="font-bold text-blue-600 hover:underline text-[11px]"
+                          >
+                            Launch Simulations →
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {directoryError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+                {directoryError}
+              </div>
+            )}
+
+            {joinFeedback && (
+              <div
+                data-testid="student-join-feedback"
+                className={`rounded-2xl border p-4 text-xs ${
+                  joinFeedback.kind === "ok"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-950"
+                    : "border-red-200 bg-red-50 text-red-900"
+                }`}
+              >
+                {joinFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleJoinSubmit} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 mb-1 block">
+                    Verified Educational Institution *
+                  </label>
+                  <select
+                    value={selectedJoinInstId}
+                    disabled={directoryLoading || directoryEntries.length === 0}
+                    onChange={(e) => {
+                      const instId = e.target.value;
+                      setSelectedJoinInstId(instId);
+                      const entry = directoryEntries.find((x) => x.institution.id === instId);
+                      setSelectedJoinCampusId(entry?.campuses[0]?.id ?? "");
+                    }}
+                    data-testid="join-institution-select"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 px-3 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                  >
+                    {directoryEntries.length === 0 ? (
+                      <option value="">
+                        {directoryLoading
+                          ? "Loading verified institutions..."
+                          : "No verified institutions available"}
+                      </option>
+                    ) : (
+                      directoryEntries.map((entry) => (
+                        <option key={entry.institution.id} value={entry.institution.id}>
+                          {entry.institution.name} ({entry.institution.city},{" "}
+                          {entry.institution.country})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 mb-1 block">
+                    Campus *
+                  </label>
+                  <select
+                    value={selectedJoinCampusId}
+                    disabled={!selectedDirectoryEntry || selectedDirectoryEntry.campuses.length === 0}
+                    onChange={(e) => setSelectedJoinCampusId(e.target.value)}
+                    data-testid="join-campus-select"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 px-3 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                  >
+                    {!selectedDirectoryEntry || selectedDirectoryEntry.campuses.length === 0 ? (
+                      <option value="">Default / Any Campus</option>
+                    ) : (
+                      selectedDirectoryEntry.campuses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-[11px] text-slate-600 leading-relaxed">
+                <strong>Zero-Trust Enrollment Guard:</strong> Selecting an institution never grants
+                automatic verified access. PostgreSQL RPC{" "}
+                <code className="font-mono">request_institution_membership</code> creates a{" "}
+                <strong>Pending</strong> student request awaiting administrator approval.
+              </div>
+
+              <button
+                type="submit"
+                disabled={joinSubmitting || !user || !selectedJoinInstId}
+                data-testid="submit-join-request-btn"
+                className="w-full rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {joinSubmitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Submitting Request...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Submit Student Membership Request</span>
+                    <ArrowRight className="size-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        ) : (
+          <>
         {/* State-Aware Registration Mode Notice */}
         {!user ? (
           <div className="mb-8 rounded-2xl border border-amber-200/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs">
@@ -467,6 +824,8 @@ function InstitutionOnboardingPage() {
               </button>
             </form>
           </div>
+        )}
+          </>
         )}
       </main>
 

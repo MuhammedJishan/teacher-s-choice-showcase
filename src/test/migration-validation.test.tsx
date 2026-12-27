@@ -840,12 +840,14 @@ describe("Phase 3B.1.16B — Campus Archival, Fail-Closed Service-Role JWTs & In
     );
 
     const extractFn = (name: string) =>
-      upSql.match(
-        new RegExp(
-          `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
-          "i",
-        ),
-      )?.[0] ?? "";
+      (
+        upSql.match(
+          new RegExp(
+            `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
+            "i",
+          ),
+        )?.[0] ?? ""
+      ).replace(/\r\n/g, "\n");
 
     // Archived-campus INSERT & UPDATE protections verified inside each applicable trigger function
     const membershipFn = extractFn("public.enforce_membership_integrity");
@@ -916,12 +918,14 @@ describe("Phase 3B.1.16B — Campus Archival, Fail-Closed Service-Role JWTs & In
 
   it("[STATIC SQL] defines readysphere_private helpers, enforces positive-whitelist ordering, protects infrastructure/registration, and preserves shared private schema", () => {
     const extractFn = (name: string) =>
-      upSql.match(
-        new RegExp(
-          `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
-          "i",
-        ),
-      )?.[0] ?? "";
+      (
+        upSql.match(
+          new RegExp(
+            `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
+            "i",
+          ),
+        )?.[0] ?? ""
+      ).replace(/\r\n/g, "\n");
 
     // Must use idempotent migration-exclusive schema with ownership/ACL validation and never alter any shared private schema
     const uncommentedUp = upSql.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--.*$/gm, "");
@@ -1823,12 +1827,14 @@ describe("Migration Security Remediation (Phase 1)", () => {
 
   it("[STATIC SQL] enforces verified institution status across helpers and triggers while preserving founder onboarding status visibility", () => {
     const extractFn = (name: string) =>
-      upSql.match(
-        new RegExp(
-          `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
-          "i",
-        ),
-      )?.[0] ?? "";
+      (
+        upSql.match(
+          new RegExp(
+            `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$;`,
+            "i",
+          ),
+        )?.[0] ?? ""
+      ).replace(/\r\n/g, "\n");
 
     for (const fn of [
       "public.is_institution_member",

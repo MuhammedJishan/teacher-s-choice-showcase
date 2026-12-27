@@ -14,6 +14,8 @@ interface EmergencyDispatchCanvasProps {
   resetCounter: number;
   onObjectClick: (objectId: string) => void;
   onSyncDispatchValidity: (isValid: boolean) => void;
+  compactUnifiedMode?: boolean | undefined;
+  musterPointName?: string | undefined;
 }
 
 interface DispatchReportFields {
@@ -78,6 +80,8 @@ export function EmergencyDispatchCanvas({
   resetCounter,
   onObjectClick,
   onSyncDispatchValidity,
+  compactUnifiedMode = false,
+  musterPointName = "Main Gate 1",
 }: EmergencyDispatchCanvasProps) {
   const [fields, setFields] = useState<DispatchReportFields>(EMPTY_FIELDS);
   const [showValidationErrors, setShowValidationErrors] = useState(false);
@@ -123,7 +127,7 @@ export function EmergencyDispatchCanvas({
         <div className="flex items-center gap-2">
           <Radio className="size-4 text-blue-400" />
           <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100">
-            Campus Dispatch &amp; Gate 1 Responder Staging
+            Campus Dispatch &amp; {musterPointName} Responder Staging
           </span>
         </div>
 
@@ -266,76 +270,78 @@ export function EmergencyDispatchCanvas({
             data-testid="interactive-gate1-escort"
           >
             <div className="flex items-center justify-between text-xs font-bold text-slate-200">
-              <span>Main Gate 1 Escort Staging</span>
+              <span>{musterPointName} Escort Staging</span>
               {!dispatchSubmitted && <AlertTriangle className="size-3.5 text-amber-400" />}
             </div>
 
-            <svg
-              viewBox="0 0 320 96"
-              className="w-full h-auto rounded-lg border border-slate-800 bg-slate-950"
-              role="img"
-              aria-label="Main Gate 1 Responder Routing Schematic"
-            >
-              <rect x="12" y="18" width="90" height="60" rx="6" fill="#1e293b" stroke="#475569" />
-              <text
-                x="57"
-                y="45"
-                textAnchor="middle"
-                fill="#cbd5e1"
-                fontSize="9.5"
-                fontWeight="bold"
+            {!compactUnifiedMode && (
+              <svg
+                viewBox="0 0 320 96"
+                className="w-full h-auto rounded-lg border border-slate-800 bg-slate-950"
+                role="img"
+                aria-label="Main Gate 1 Responder Routing Schematic"
               >
-                CONTROL DESK
-              </text>
-              <text
-                x="57"
-                y="60"
-                textAnchor="middle"
-                fill={dispatchSubmitted ? "#6ee7b7" : "#94a3b8"}
-                fontSize="8.5"
-              >
-                {dispatchSubmitted ? "112 LINKED" : "STANDBY"}
-              </text>
+                <rect x="12" y="18" width="90" height="60" rx="6" fill="#1e293b" stroke="#475569" />
+                <text
+                  x="57"
+                  y="45"
+                  textAnchor="middle"
+                  fill="#cbd5e1"
+                  fontSize="9.5"
+                  fontWeight="bold"
+                >
+                  CONTROL DESK
+                </text>
+                <text
+                  x="57"
+                  y="60"
+                  textAnchor="middle"
+                  fill={dispatchSubmitted ? "#6ee7b7" : "#94a3b8"}
+                  fontSize="8.5"
+                >
+                  {dispatchSubmitted ? "112 LINKED" : "STANDBY"}
+                </text>
 
-              <line
-                x1="106"
-                y1="48"
-                x2="205"
-                y2="48"
-                stroke={gate1EscortAssigned ? "#10b981" : "#38bdf8"}
-                strokeWidth="2.5"
-                strokeDasharray={gate1EscortAssigned ? undefined : "5 4"}
-              />
+                <line
+                  x1="106"
+                  y1="48"
+                  x2="205"
+                  y2="48"
+                  stroke={gate1EscortAssigned ? "#10b981" : "#38bdf8"}
+                  strokeWidth="2.5"
+                  strokeDasharray={gate1EscortAssigned ? undefined : "5 4"}
+                />
 
-              <rect
-                x="210"
-                y="18"
-                width="98"
-                height="60"
-                rx="6"
-                fill={gate1EscortAssigned ? "#064e3b" : "#0f172a"}
-                stroke={gate1EscortAssigned ? "#10b981" : "#38bdf8"}
-              />
-              <text
-                x="259"
-                y="45"
-                textAnchor="middle"
-                fill="#e2e8f0"
-                fontSize="9.5"
-                fontWeight="bold"
-              >
-                MAIN GATE 1
-              </text>
-              <text
-                x="259"
-                y="60"
-                textAnchor="middle"
-                fill={gate1EscortAssigned ? "#6ee7b7" : "#7dd3fc"}
-                fontSize="8.5"
-              >
-                {gate1EscortAssigned ? "ESCORT READY" : "NO ESCORT"}
-              </text>
-            </svg>
+                <rect
+                  x="210"
+                  y="18"
+                  width="98"
+                  height="60"
+                  rx="6"
+                  fill={gate1EscortAssigned ? "#064e3b" : "#0f172a"}
+                  stroke={gate1EscortAssigned ? "#10b981" : "#38bdf8"}
+                />
+                <text
+                  x="259"
+                  y="45"
+                  textAnchor="middle"
+                  fill="#e2e8f0"
+                  fontSize="9.5"
+                  fontWeight="bold"
+                >
+                  MAIN GATE 1
+                </text>
+                <text
+                  x="259"
+                  y="60"
+                  textAnchor="middle"
+                  fill={gate1EscortAssigned ? "#6ee7b7" : "#7dd3fc"}
+                  fontSize="8.5"
+                >
+                  {gate1EscortAssigned ? "ESCORT READY" : "NO ESCORT"}
+                </text>
+              </svg>
+            )}
 
             <button
               type="button"
@@ -352,8 +358,8 @@ export function EmergencyDispatchCanvas({
               <UserCheck className="size-3.5" />
               <span>
                 {gate1EscortAssigned
-                  ? "Staff Guide Stationed at Main Gate 1"
-                  : "Assign Responder Guide to Main Gate 1"}
+                  ? `Staff Guide Stationed at ${musterPointName}`
+                  : `Assign Responder Guide to ${musterPointName}`}
               </span>
             </button>
           </div>

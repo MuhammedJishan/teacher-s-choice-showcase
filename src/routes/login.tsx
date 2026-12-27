@@ -47,7 +47,7 @@ export const Route = createFileRoute("/login")({
 type AuthTab =
   "student-login" | "teacher-login" | "admin-login" | "student-register" | "forgot-password";
 
-function LoginPage() {
+export function LoginPage() {
   const { redirect } = Route.useSearch();
   const safeRedirect = sanitizeRedirectPath(redirect);
   const navigate = useNavigate();
@@ -60,6 +60,13 @@ function LoginPage() {
     signInWithPassword,
     signUpStudent,
     resetPassword,
+    updatePassword,
+    isPasswordRecovery,
+    authCallbackError,
+    authCallbackSuccess,
+    clearPasswordRecovery,
+    clearAuthCallbackNotices,
+    signOut,
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState<AuthTab>("student-login");
@@ -67,18 +74,27 @@ function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Form states
+  // Form states (passwords are held strictly in component memory, never persisted to storage)
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordResetCompleted, setPasswordResetCompleted] = useState(false);
 
   // Email verification state
   const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
 
-  // If already authenticated, redirect to appropriate workspace
+  // If already authenticated (and not completing password recovery), redirect to appropriate workspace
   useEffect(() => {
+    if (isPasswordRecovery || passwordResetCompleted) {
+      return;
+    }
     if (!authLoading && user && profile) {
+      if (authCallbackSuccess) {
+        toast.success(authCallbackSuccess);
+      }
       const hasVerifiedAdminMembership = profile.memberships?.some(
         (m) =>
           m.role === "institution_admin" &&
@@ -95,12 +111,22 @@ function LoginPage() {
         navigate({ to: "/student" });
       }
     }
-  }, [user, profile, authLoading, safeRedirect, navigate]);
+  }, [
+    user,
+    profile,
+    authLoading,
+    safeRedirect,
+    navigate,
+    isPasswordRecovery,
+    passwordResetCompleted,
+    authCallbackSuccess,
+  ]);
 
   const handleTabChange = (tab: AuthTab) => {
     setActiveTab(tab);
     setErrorMessage(null);
     setSuccessMessage(null);
+    clearAuthCallbackNotices();
   };
 
   const handleSignIn = async (
@@ -163,10 +189,64 @@ function LoginPage() {
       setErrorMessage(result.error);
     } else {
       setSuccessMessage(
-        "Password reset instructions dispatched. Please check your inbox and follow the verification link to choose a new password.",
+        "If an account exists for that institutional email address, password recovery instructions have been sent. Please check your inbox and follow the link to choose a new password.",
       );
     }
   };
+
+  const handleCompletePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    if (newPassword.length < 6) {
+      setErrorMessage("New password must be at least 6 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage("Passwords do not match. Please re-enter both fields.");
+      return;
+    }
+
+    setSubmitting(true);
+    const result = await updatePassword(newPassword);
+    setSubmitting(false);
+
+    if (!result.success) {
+      setErrorMessage(
+        result.error ??
+          "Unable to update password. Your recovery link may have expired or already been used.",
+      );
+      return;
+    }
+
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setPasswordResetCompleted(true);
+    toast.success("Password updated successfully");
+  };
+
+  const handleReturnToLoginAfterRecovery = async () => {
+    setErrorMessage(null);
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setPasswordResetCompleted(false);
+    clearPasswordRecovery();
+    clearAuthCallbackNotices();
+    await signOut();
+    setActiveTab("student-login");
+    setSuccessMessage("Your password has been updated. Please sign in with your new credentials.");
+  };
+
+  const handleContinueToWorkspaceAfterRecovery = () => {
+    setPasswordResetCompleted(false);
+    clearPasswordRecovery();
+    clearAuthCallbackNotices();
+  };
+
+  const displayedError = errorMessage ?? authCallbackError;
+  const displayedSuccess = successMessage ?? authCallbackSuccess;
 
   const handleRegisterStudent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,7 +306,7 @@ function LoginPage() {
           <div className="flex items-center gap-3">
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/80 px-3 py-1 text-xs font-semibold text-blue-700">
               <span className="size-2 rounded-full bg-blue-600 animate-pulse" />
-              <span>Alliance University – Central Campus</span>
+              <span>Acharya – Central Campus</span>
             </span>
             <Link
               to="/"
@@ -285,8 +365,8 @@ function LoginPage() {
               </div>
               <p className="text-blue-800/80 text-[11px]">
                 Student registrations are automatically granted the Student role via database
-                triggers. Faculty credentials require administrative authorization by Alliance
-                University.
+                triggers. Faculty credentials require administrative authorization by your verified
+                institution.
               </p>
             </div>
 
@@ -370,8 +450,163 @@ function LoginPage() {
               </div>
             )}
 
-            {/* Email Verification Pending Screen */}
-            {verificationPendingEmail ? (
+            {/* Password Recovery Completion / New Password Screen */}
+            {isPasswordRecovery || passwordResetCompleted ? (
+              passwordResetCompleted ? (
+                <div className="py-4 space-y-4 text-center" data-testid="password-reset-success">
+                  <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+                    <CheckCircle2 className="size-7" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-900">
+                      Password Updated Successfully
+                    </h2>
+                    <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                      Your ReadySphere password has been changed securely. You may return to the
+                      sign-in screen or continue to your workspace.
+                    </p>
+                  </div>
+                  <div className="pt-2 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={handleReturnToLoginAfterRecovery}
+                      className="w-full rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
+                    >
+                      Return to Sign In
+                    </button>
+                    {user && (
+                      <button
+                        type="button"
+                        onClick={handleContinueToWorkspaceAfterRecovery}
+                        className="w-full rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                      >
+                        Continue to Workspace
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleCompletePasswordReset}
+                  className="space-y-4"
+                  data-testid="password-recovery-form"
+                >
+                  <div className="rounded-xl border border-blue-100 bg-blue-50/80 p-3.5 text-xs text-blue-900 leading-relaxed">
+                    <div className="flex items-center gap-1.5 font-bold mb-1">
+                      <KeyRound className="size-4 text-blue-600" />
+                      <span>Set New Password</span>
+                    </div>
+                    <p className="text-[11px] text-blue-800/90">
+                      Your recovery session is verified. Choose a new password (at least 6
+                      characters) to regain access to your ReadySphere account.
+                    </p>
+                  </div>
+
+                  {displayedError && (
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                      <AlertCircle className="size-4 shrink-0 text-red-600 mt-0.5" />
+                      <span className="leading-snug">{displayedError}</span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="recovery-new-password"
+                      className="text-xs font-semibold text-slate-700 mb-1 block"
+                    >
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 size-4 text-slate-400" />
+                      <input
+                        id="recovery-new-password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="recovery-confirm-password"
+                      className="text-xs font-semibold text-slate-700 mb-1 block"
+                    >
+                      Confirm New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 size-4 text-slate-400" />
+                      <input
+                        id="recovery-confirm-password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Re-enter your new password"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Updating Password…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Update Password</span>
+                        <ArrowRight className="size-3.5" />
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between pt-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMessage(null);
+                        setNewPassword("");
+                        setConfirmNewPassword("");
+                        clearPasswordRecovery();
+                        clearAuthCallbackNotices();
+                        setActiveTab("forgot-password");
+                      }}
+                      className="text-blue-600 hover:underline font-medium cursor-pointer"
+                    >
+                      Request a new reset link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrorMessage(null);
+                        setNewPassword("");
+                        setConfirmNewPassword("");
+                        clearPasswordRecovery();
+                        clearAuthCallbackNotices();
+                        await signOut();
+                        setActiveTab("student-login");
+                      }}
+                      className="text-slate-600 hover:underline font-medium cursor-pointer"
+                    >
+                      Cancel & Return to Sign In
+                    </button>
+                  </div>
+                </form>
+              )
+            ) : verificationPendingEmail ? (
               <div className="text-center py-4 space-y-4">
                 <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-200">
                   <MailCheck className="size-7" />
@@ -477,17 +712,34 @@ function LoginPage() {
                 </div>
 
                 {/* Feedback Alerts */}
-                {errorMessage && (
-                  <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 animate-in fade-in">
-                    <AlertCircle className="size-4 shrink-0 text-red-600 mt-0.5" />
-                    <span className="leading-snug">{errorMessage}</span>
+                {displayedError && (
+                  <div
+                    role="alert"
+                    className="mb-5 flex flex-col gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 animate-in fade-in"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="size-4 shrink-0 text-red-600 mt-0.5" />
+                      <span className="leading-snug">{displayedError}</span>
+                    </div>
+                    {authCallbackError && activeTab !== "forgot-password" && (
+                      <button
+                        type="button"
+                        onClick={() => handleTabChange("forgot-password")}
+                        className="self-start pl-6 text-[11px] font-bold text-red-700 underline hover:text-red-900 cursor-pointer"
+                      >
+                        Request a new recovery or verification link →
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {successMessage && (
-                  <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 animate-in fade-in">
+                {displayedSuccess && (
+                  <div
+                    role="status"
+                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 animate-in fade-in"
+                  >
                     <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
-                    <span className="leading-snug">{successMessage}</span>
+                    <span className="leading-snug">{displayedSuccess}</span>
                   </div>
                 )}
 
@@ -943,7 +1195,7 @@ function LoginPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
         <p className="font-semibold text-slate-700">
-          Alliance University – Central Campus · ReadySphere Disaster Preparedness Platform
+          Acharya – Central Campus · ReadySphere Disaster Preparedness Platform
         </p>
         <p className="mt-1 text-[11px]">
           All logins and sessions are encrypted and governed by Supabase Auth and PostgreSQL Row

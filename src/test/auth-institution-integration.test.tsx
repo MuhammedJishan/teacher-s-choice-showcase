@@ -426,7 +426,7 @@ describe("ReadySphere Milestone 7.0 · Authentication & Multi-Institution Integr
     await waitFor(() => {
       expect(screen.getByTestId("user-state").textContent).toBe("signed-out");
       expect(screen.getByTestId("is-demo").textContent).toBe("true");
-      expect(screen.getByTestId("inst-name").textContent).toBe("Alliance University");
+      expect(screen.getByTestId("inst-name").textContent).toBe("Acharya");
     });
   });
 

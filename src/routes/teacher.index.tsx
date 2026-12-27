@@ -1842,10 +1842,10 @@ function TeacherDashboard() {
           </div>
         </Panel>
       </div>
-      {/* Academic Capstone Status Notice */}
+      {/* Institutional Console Status Notice */}
       <div className="rounded-2xl border border-slate-200/80 bg-slate-100/60 p-4 text-center space-y-1">
         <p className="text-xs text-slate-700">
-          <b>Alliance University – Central Campus (Anekal, Bengaluru)</b> · ReadySphere Faculty
+          <b>{activeInstitution?.name || "Acharya"} – {activeCampus?.name || "Central Campus"}</b> · ReadySphere Faculty
           Console
         </p>
         <p className="text-[11px] text-slate-500">
