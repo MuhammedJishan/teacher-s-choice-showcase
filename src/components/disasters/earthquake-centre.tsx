@@ -1,6 +1,6 @@
 // ReadySphere Interactive Earthquake Simulation Centre
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 2
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 2
 
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -72,7 +72,7 @@ const EARTHQUAKE_SCENARIOS: ScenarioPreset[] = [
   {
     id: "sc-campus",
     name: "Campus-Wide Strong Ground Motion & Egress",
-    location: "Alliance University – Central Campus Primary Academic Quad",
+    location: "Acharya – Central Campus Primary Academic Quad",
     accelerationGal: 165,
     tiltDeg: 3.4,
     description:
@@ -576,8 +576,8 @@ export function EarthquakeCentre({ onBackToModules }: EarthquakeCentreProps) {
                 VIRTUAL SEISMIC DEMONSTRATION – SIMULATED TELEMETRY – NOT A PHYSICAL DETECTOR
               </p>
               <p className="text-[11px] text-amber-800 leading-relaxed mt-0.5">
-                ReadySphere Educational Simulation Engine · Alliance University Central Campus
-                capstone demonstration. Virtual sensors (ADXL345, MPU-6050) provide simulated
+                ReadySphere Educational Simulation Engine · Acharya Central Campus
+                demonstration. Virtual sensors (ADXL345, MPU-6050) provide simulated
                 educational training telemetry and cannot determine whether a real physical building
                 is structurally safe. Post-quake building clearance requires qualified civil
                 structural engineers.

@@ -100,7 +100,7 @@ export const getModule = (slug: string) =>
 
 export const student = {
   name: "Aarav Sharma (Sample Learner)",
-  institution: "Alliance University – Central Campus, Anekal, Bengaluru",
+  institution: "Acharya – Central Campus, Bengaluru",
   className: "B.Tech CSE · Section B (Demonstration Cohort)",
   xp: 2840,
   nextLevelXp: 3500,
@@ -506,7 +506,7 @@ export const skillRadar = [
 
 export const teacher = {
   name: "Dr. Kavita Rao (Demonstration Faculty)",
-  school: "Alliance University – Central Campus, Anekal, Bengaluru",
+  school: "Acharya – Central Campus, Bengaluru",
   department: "Department of Computer Science & Engineering",
   isDemonstrationData: true,
 };

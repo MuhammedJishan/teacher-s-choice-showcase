@@ -1,6 +1,6 @@
 // ReadySphere Interactive Flood Simulation Centre
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 2
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 2
 
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -532,8 +532,8 @@ export function FloodCentre({ onBackToModules }: FloodCentreProps) {
                 VIRTUAL FLOOD DEMONSTRATION – SIMULATED HYDROLOGY – NO PHYSICAL HARDWARE CONNECTED
               </p>
               <p className="text-[11px] text-blue-800 leading-relaxed mt-0.5">
-                ReadySphere Educational Simulation Engine · Alliance University – Central Campus
-                capstone demonstration. Warning stages and water heights are prototype educational
+                ReadySphere Educational Simulation Engine · Acharya – Central Campus
+                demonstration. Warning stages and water heights are prototype educational
                 demonstration benchmarks, not official municipal government classifications. No
                 specific water depth should ever be considered universally safe.
               </p>

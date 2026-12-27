@@ -31,6 +31,8 @@ vi.mock("@/lib/supabase", async () => {
         signInWithPassword: vi.fn(),
         signUp: vi.fn(),
         signOut: vi.fn(),
+        resetPasswordForEmail: vi.fn(),
+        updateUser: vi.fn(),
       },
       from: vi.fn(),
     },
@@ -115,6 +117,7 @@ describe("ReadySphere Authentication Suite", () => {
           data: {
             full_name: "Aarav Sharma",
           },
+          emailRedirectTo: `${window.location.origin}/login`,
         },
       });
     });

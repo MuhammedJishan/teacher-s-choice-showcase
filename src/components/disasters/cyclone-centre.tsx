@@ -1,6 +1,6 @@
 // ReadySphere Interactive Cyclone Simulation Centre
-// Alliance University – Central Campus (Anekal, Bengaluru, Karnataka, India)
-// Capstone Disaster Preparedness Simulation Engine · Milestone 3
+// Acharya – Central Campus (Soladevanahalli, Bengaluru, Karnataka, India)
+// ReadySphere Disaster Preparedness Simulation Engine · Milestone 3
 
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -495,8 +495,8 @@ export function CycloneCentre({ onBackToModules }: CycloneCentreProps) {
                 FORECAST
               </p>
               <p className="text-[11px] text-indigo-800 leading-relaxed mt-0.5">
-                ReadySphere Educational Simulation Engine · Alliance University – Central Campus
-                capstone demonstration. Virtual anemometer and barometer readings are software
+                ReadySphere Educational Simulation Engine · Acharya – Central Campus
+                demonstration. Virtual anemometer and barometer readings are software
                 simulation models and do not replace official India Meteorological Department (IMD)
                 bulletins or national disaster alerts.
               </p>

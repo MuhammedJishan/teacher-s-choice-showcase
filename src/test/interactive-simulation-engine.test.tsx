@@ -571,8 +571,8 @@ describe("Milestone 7.3 – Digital Twin Integration & Evacuation Simulation Sui
     const scenario = getInteractiveScenario("sim-2");
 
     // Verify scenario belongs to the tenant institution and campus
-    expect(scenario.institutionName).toBe("Alliance University");
-    expect(scenario.campusName).toBe("Central Campus, Anekal");
+    expect(scenario.institutionName).toBe("Acharya");
+    expect(scenario.campusName).toBe("Acharya Central Campus");
 
     render(
       <SimulationWorkspace
@@ -585,6 +585,6 @@ describe("Milestone 7.3 – Digital Twin Integration & Evacuation Simulation Sui
     );
 
     // Campus is visible in workspace header
-    expect(screen.getByText("Central Campus, Anekal")).toBeInTheDocument();
+    expect(screen.getByText("Acharya Central Campus")).toBeInTheDocument();
   });
 });

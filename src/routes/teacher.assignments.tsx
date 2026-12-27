@@ -194,7 +194,7 @@ function TeacherAssignmentsPage() {
         <Building2 className="size-4 text-indigo-600 shrink-0" />
         <span className="font-semibold">Institutional Scope:</span>
         <span className="font-bold text-slate-900">
-          {activeInstitution?.name || "Alliance University – Central Campus"}
+          {activeInstitution?.name || "Acharya – Central Campus"}
         </span>
         <span className="text-slate-400">·</span>
         <span className="text-slate-600">

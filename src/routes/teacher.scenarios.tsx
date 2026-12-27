@@ -106,7 +106,7 @@ function ScenariosPage() {
       <PageHeader
         eyebrow="Simulation Editor · Demonstration Scenarios"
         title="Evacuation drill scenarios"
-        description="Configure building architectural layouts, simulated fire origins, available exits, and dynamic hazard obstructions for students (Demonstration Engine · Awaiting campus verification for Alliance University architectural mapping)."
+        description="Configure building architectural layouts, simulated fire origins, available exits, and dynamic hazard obstructions for students (Demonstration Engine · Awaiting campus verification for institution architectural mapping)."
         action={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>

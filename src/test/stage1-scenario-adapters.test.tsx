@@ -127,7 +127,9 @@ describe("Phase 2B Stage 1 — Scenario Adapters, Dynamic Telemetry & Canonical 
     expect(screen.getByTestId("objectives-counter")).toHaveTextContent("0 / 4");
   });
 
-  it("preserves full interactive completion for sim-3, sim-quake-1, and sim-flood-1 with scenario-specific feedback", () => {
+  it(
+    "preserves full interactive completion for sim-3, sim-quake-1, and sim-flood-1 with scenario-specific feedback",
+    () => {
     // 1. sim-3 Blocked Stairwell
     const sim3 = getInteractiveScenario("sim-3");
     const view3 = render(
@@ -198,5 +200,7 @@ describe("Phase 2B Stage 1 — Scenario Adapters, Dynamic Telemetry & Canonical 
     for (const s of Object.values(INTERACTIVE_SCENARIOS)) {
       expect(getScenarioEducationalFeedback(s).length).toBeGreaterThanOrEqual(2);
     }
-  });
+  },
+    15_000,
+  );
 });

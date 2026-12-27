@@ -96,7 +96,7 @@ function StudentProfilePage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700">Institutional Email</Label>
               <Input
-                defaultValue={user?.email || "student@alliance.edu.in"}
+                defaultValue={user?.email || "student@acharya.edu.in"}
                 disabled
                 className="rounded-xl border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed"
               />

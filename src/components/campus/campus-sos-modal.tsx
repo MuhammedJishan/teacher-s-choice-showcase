@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ShieldAlert,
   Volume2,
@@ -10,26 +10,125 @@ import {
   Flame,
   Radio,
   Clock,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useCampusSafety } from "@/lib/campus-safety-state";
 import { useAuth } from "@/lib/auth-context";
+import { DEFAULT_DEMO_INSTITUTION } from "@/lib/supabase";
+import {
+  dispatchOrQueueSos,
+  flushPendingSosOutbox,
+  inspectResQNetCapabilities,
+  loadSosOutbox,
+  type OnlineSosSender,
+  type ResQNetNativeBridge,
+  type SosMessageRecord,
+} from "@/lib/resqnet-sos";
 
 interface CampusSosModalProps {
   isOpen: boolean;
   onClose: () => void;
+  buildingName?: string | undefined;
+  floorName?: string | undefined;
+  roomName?: string | undefined;
+  onlineSender?: OnlineSosSender | undefined;
+  nativeBridge?: ResQNetNativeBridge | null | undefined;
 }
 
-export function CampusSosModal({ isOpen, onClose }: CampusSosModalProps) {
-  const { activeInstitution, activeCampus } = useAuth();
-  const instName = activeInstitution?.name || "Alliance University";
+export function CampusSosModal({
+  isOpen,
+  onClose,
+  buildingName,
+  floorName,
+  roomName,
+  onlineSender,
+  nativeBridge,
+}: CampusSosModalProps) {
+  const { user, profile, activeInstitution, activeCampus } = useAuth();
+  const instName = activeInstitution?.name || DEFAULT_DEMO_INSTITUTION.name;
   const campusName = activeCampus?.name || "Central Campus";
+  const studentName = profile?.full_name || user?.email || "Student Responder";
   const { activeScenario, setDrillActive } = useCampusSafety();
   const [countdown, setCountdown] = useState(5);
   const [sirenPlaying, setSirenPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [alertDispatched, setAlertDispatched] = useState(false);
+
+  const [sosMessageText, setSosMessageText] = useState(
+    "Need assistance at current campus location",
+  );
+  const [outbox, setOutbox] = useState<SosMessageRecord[]>(() => loadSosOutbox());
+  const [transportStatus, setTransportStatus] = useState(() =>
+    inspectResQNetCapabilities(undefined, nativeBridge),
+  );
+  const [isSendingSos, setIsSendingSos] = useState(false);
+
+  const refreshTransportAndOutbox = useCallback(() => {
+    setTransportStatus(inspectResQNetCapabilities(undefined, nativeBridge));
+    setOutbox(loadSosOutbox());
+  }, [nativeBridge]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    refreshTransportAndOutbox();
+
+    const handleOnline = () => {
+      setTransportStatus(inspectResQNetCapabilities(true, nativeBridge));
+      void flushPendingSosOutbox({ online: true, onlineSender, nativeBridge }).then((next) => {
+        setOutbox(next);
+      });
+    };
+    const handleOffline = () => {
+      setTransportStatus(inspectResQNetCapabilities(false, nativeBridge));
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [isOpen, onlineSender, nativeBridge, refreshTransportAndOutbox]);
+
+  const handleQueueOrSendSos = async () => {
+    setIsSendingSos(true);
+    try {
+      await dispatchOrQueueSos(
+        {
+          studentId: user?.id ?? null,
+          studentName,
+          institutionId: activeInstitution?.id ?? DEFAULT_DEMO_INSTITUTION.id,
+          institutionName: instName,
+          campusId: activeCampus?.id ?? "central-campus",
+          campusName,
+          buildingName: buildingName ?? activeScenario.building,
+          floorName: floorName ?? activeScenario.floor,
+          roomName: roomName ?? activeScenario.location,
+          message: sosMessageText,
+        },
+        { onlineSender, nativeBridge },
+      );
+      refreshTransportAndOutbox();
+    } finally {
+      setIsSendingSos(false);
+    }
+  };
+
+  const handleRetryPending = async () => {
+    setIsSendingSos(true);
+    try {
+      const updated = await flushPendingSosOutbox({ onlineSender, nativeBridge });
+      setOutbox(updated);
+      setTransportStatus(inspectResQNetCapabilities(undefined, nativeBridge));
+    } finally {
+      setIsSendingSos(false);
+    }
+  };
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const oscillatorRef = useRef<OscillatorNode | null>(null);
@@ -181,7 +280,7 @@ export function CampusSosModal({ isOpen, onClose }: CampusSosModalProps) {
         </div>
 
         {/* Modal Body */}
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-6 max-h-[82vh] overflow-y-auto">
           {/* Explicit Academic Disclaimer */}
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
             <div className="flex items-center gap-1.5 font-bold">
@@ -270,6 +369,109 @@ export function CampusSosModal({ isOpen, onClose }: CampusSosModalProps) {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* ResQNet-SOS Offline Queue & Web Dispatch Bridge */}
+          <div
+            className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5 text-xs"
+            data-testid="resqnet-sos-panel"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                {transportStatus.isOnline ? (
+                  <Wifi className="size-3.5 text-emerald-600" />
+                ) : (
+                  <WifiOff className="size-3.5 text-amber-600" />
+                )}
+                <span>Emergency SOS Dispatch &amp; Offline Outbox</span>
+              </div>
+              <span
+                data-testid="sos-network-badge"
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  transportStatus.isOnline
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-900"
+                }`}
+              >
+                {transportStatus.isOnline ? "Network Online" : "Offline Mode"}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-slate-600 leading-relaxed" data-testid="sos-transport-notice">
+              {transportStatus.notice}
+            </p>
+
+            <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] text-slate-700">
+              <b>Caller Context:</b> {studentName} · {instName} ({campusName}) ·{" "}
+              {buildingName ?? activeScenario.building} · {roomName ?? activeScenario.location}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={sosMessageText}
+                onChange={(e) => setSosMessageText(e.target.value)}
+                aria-label="SOS Emergency Message"
+                data-testid="sos-message-input"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={isSendingSos}
+                onClick={() => void handleQueueOrSendSos()}
+                data-testid="sos-queue-submit-btn"
+                className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+              >
+                <Send className="size-3.5 mr-1" />
+                Send / Queue
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isSendingSos || outbox.length === 0}
+                onClick={() => void handleRetryPending()}
+                data-testid="sos-retry-btn"
+                className="text-xs"
+              >
+                <RefreshCw className="size-3.5 mr-1" />
+                Retry Pending
+              </Button>
+            </div>
+
+            {outbox.length > 0 && (
+              <div className="space-y-1.5 max-h-32 overflow-y-auto" data-testid="sos-outbox-list">
+                {outbox.map((rec) => (
+                  <div
+                    key={rec.id}
+                    data-testid={`sos-record-${rec.status}`}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800 truncate">{rec.message}</p>
+                      <p className="text-[10px] text-slate-500">
+                        {rec.institutionName} · {rec.campusName} · Attempts: {rec.attemptCount}
+                        {rec.failureReason ? ` — ${rec.failureReason}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        rec.status === "delivered"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : rec.status === "sending"
+                            ? "bg-blue-100 text-blue-800"
+                            : rec.status === "failed"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {rec.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Immediate Action Checklist */}

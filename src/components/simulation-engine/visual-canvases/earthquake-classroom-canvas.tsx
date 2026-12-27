@@ -29,6 +29,10 @@ interface EarthquakeClassroomCanvasProps {
   variant?: "classroom" | "campus_exterior" | undefined;
   facadeInspected?: boolean | undefined;
   centerGroundMustered?: boolean | undefined;
+  buildingName?: string | undefined;
+  startingRoom?: string | undefined;
+  musterPointName?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function EarthquakeClassroomCanvas({
@@ -43,6 +47,10 @@ export function EarthquakeClassroomCanvas({
   variant = "classroom",
   facadeInspected = false,
   centerGroundMustered = false,
+  buildingName = "Building Seismic Zone",
+  startingRoom = "Classroom 202",
+  musterPointName = "Open Assembly Ground",
+  compactUnifiedMode = false,
 }: EarthquakeClassroomCanvasProps) {
   // Seismic intensity category based on PGA
   const getIntensityCategory = (g: number) => {
@@ -71,7 +79,7 @@ export function EarthquakeClassroomCanvas({
           <div className="flex items-center gap-2">
             <Activity className="size-4 text-amber-400 animate-pulse" />
             <span className="font-semibold text-sm text-slate-100">
-              Central Campus Exterior · Seismic Perimeter &amp; Muster Map
+              {buildingName} Exterior · Seismic Perimeter &amp; Muster Controls
             </span>
             <span className="text-[11px] font-mono text-slate-400">[IOT-ADXL-ATH Telemetry]</span>
           </div>
@@ -94,12 +102,40 @@ export function EarthquakeClassroomCanvas({
           </div>
         </div>
 
-        {/* Exterior Campus Grounds SVG */}
-        <div className="relative w-full bg-slate-950 p-2 sm:p-4">
-          <svg
-            viewBox="0 0 900 480"
-            className={`w-full h-auto min-h-[360px] max-h-[500px] ${shakeClass}`}
-          >
+        {/* Exterior Seismic Controls */}
+        <div className="relative w-full bg-slate-950 p-3">
+          {compactUnifiedMode ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => onObjectClick("inspect_facade_perimeter")}
+                data-testid="interactive-facade-perimeter"
+                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                  facadeInspected
+                    ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                    : "border-amber-500/70 bg-amber-950/40 text-amber-200"
+                }`}
+              >
+                1.5x Facade Overhang Buffer: {facadeInspected ? "Cleared ✓" : "Inspect"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onObjectClick("center_ground_muster")}
+                data-testid="interactive-center-ground"
+                className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                  centerGroundMustered
+                    ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                    : "border-blue-500/60 bg-slate-900 text-blue-200"
+                }`}
+              >
+                {musterPointName}: {centerGroundMustered ? "Mustered ✓" : "Proceed"}
+              </button>
+            </div>
+          ) : (
+            <svg
+              viewBox="0 0 900 480"
+              className={`w-full h-auto min-h-[360px] max-h-[500px] ${shakeClass}`}
+            >
             <defs>
               <pattern
                 id="campus-grounds-grid"
@@ -300,7 +336,8 @@ export function EarthquakeClassroomCanvas({
                     : "Inspect 1.5x facade perimeter first"}
               </text>
             </g>
-          </svg>
+            </svg>
+          )}
         </div>
 
         {/* Exterior Action Footer */}
@@ -353,7 +390,7 @@ export function EarthquakeClassroomCanvas({
         <div className="flex items-center gap-2">
           <Activity className="size-4 text-amber-400 animate-pulse" />
           <span className="font-semibold text-sm text-slate-100">
-            Classroom 202 · Seismic Shake & Shelter Canvas
+            {startingRoom} · Seismic Shake &amp; Shelter Canvas
           </span>
           <span className="text-[11px] font-mono text-slate-400">[ADXL345 Telemetry]</span>
         </div>
@@ -376,12 +413,72 @@ export function EarthquakeClassroomCanvas({
         </div>
       </div>
 
-      {/* SVG Canvas for Classroom Simulation */}
-      <div className="relative w-full bg-slate-950 p-2 sm:p-4">
-        <svg
-          viewBox="0 0 900 480"
-          className={`w-full h-auto min-h-[360px] max-h-[500px] ${shakeClass}`}
-        >
+      {/* Classroom Seismic Controls (Unified compact chips or standalone SVG) */}
+      <div className="relative w-full bg-slate-950 p-3">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("student_desk")}
+              data-testid="interactive-desk-desk-student"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                studentDCHProtected
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-red-500/70 bg-red-950/50 text-red-200"
+              }`}
+            >
+              Student Desk Cover: {studentDCHProtected ? "Protected (D.C.H.) ✓" : "Exposed"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("window_hazard")}
+              data-testid="interactive-window-hazard"
+              className="rounded-lg border border-amber-500/70 bg-amber-950/40 px-2.5 py-1 font-semibold text-amber-200"
+            >
+              Flag Glass Window Shatter Zone
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("power_isolation")}
+              data-testid="interactive-power-switch"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                powerIsolated
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Mains Power Switch: {powerIsolated ? "Cut Off ✓" : "Live"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("door_wedge")}
+              data-testid="interactive-door-wedge"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                doorWedgedOpen
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Exit Door Frame: {doorWedgedOpen ? "Wedged Open ✓" : "Wedge Open"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("outdoor_field")}
+              data-testid="interactive-safe-field"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                evacuatedToField
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-blue-500/60 bg-slate-900 text-blue-200"
+              }`}
+            >
+              Open Ground Assembly: {evacuatedToField ? "Mustered ✓" : "Evacuate After Tremors"}
+            </button>
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 900 480"
+            className={`w-full h-auto min-h-[360px] max-h-[500px] ${shakeClass}`}
+          >
           <defs>
             <pattern id="classroom-tile" width="50" height="50" patternUnits="userSpaceOnUse">
               <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#1e293b" strokeWidth="0.8" />
@@ -691,7 +788,8 @@ export function EarthquakeClassroomCanvas({
                 : "Tremors halted · Safe to proceed via wedged exit door"}
             </text>
           </g>
-        </svg>
+          </svg>
+        )}
       </div>
 
       {/* Action Bar */}

@@ -14,6 +14,8 @@ interface CycloneShelterCanvasProps {
   interiorSheltered: boolean;
   onObjectClick: (objectId: string) => void;
   selectedObjectId?: string | null;
+  buildingName?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function CycloneShelterCanvas({
@@ -24,6 +26,8 @@ export function CycloneShelterCanvas({
   interiorSheltered,
   onObjectClick,
   selectedObjectId,
+  buildingName = "Building Shelter Core",
+  compactUnifiedMode = false,
 }: CycloneShelterCanvasProps) {
   const statusColors =
     windStatus === "critical"
@@ -42,7 +46,7 @@ export function CycloneShelterCanvas({
         <div className="flex items-center gap-2">
           <Wind className="size-4 text-cyan-400" />
           <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100">
-            Academic Quad Auditorium — Cyclone Shelter Plan
+            {buildingName} — Cyclone Shelter Hazard Controls
           </span>
         </div>
 
@@ -67,10 +71,65 @@ export function CycloneShelterCanvas({
         </div>
       </div>
 
-      {/* Interactive SVG Floor Plan */}
-      <div className="relative p-3 sm:p-4 bg-slate-950">
-        <svg
-          viewBox="0 0 820 380"
+      {/* Interactive Hazard Triggers (Unified compact chips or standalone SVG) */}
+      <div className="relative p-3 bg-slate-950">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("glass_perimeter_zone")}
+              data-testid="interactive-glass-perimeter"
+              className={`rounded-lg border px-2.5 py-1 font-semibold transition-colors ${
+                glassPerimeterFlagged
+                  ? "border-amber-500 bg-amber-950/60 text-amber-200"
+                  : "border-red-500/70 bg-red-950/50 text-red-200 hover:bg-red-900/60"
+              }`}
+            >
+              Glass Perimeter Zone: {glassPerimeterFlagged ? "Hazard Flagged ✓" : "Exposed Glass"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("storm_shutters")}
+              data-testid="interactive-storm-shutters"
+              className={`rounded-lg border px-2.5 py-1 font-semibold transition-colors ${
+                shuttersSecured
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-amber-500/70 bg-slate-900 text-amber-200 hover:bg-slate-800"
+              }`}
+            >
+              Storm Shutters: {shuttersSecured ? "Locked ✓" : "Unsecured"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("interior_shelter_core")}
+              data-testid="interactive-interior-shelter"
+              className={`rounded-lg border px-2.5 py-1 font-semibold transition-colors ${
+                interiorSheltered
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+              }`}
+            >
+              Windowless Core: {interiorSheltered ? "Sheltered ✓" : "Standby"}
+            </button>
+            {interiorSheltered ? (
+              <span
+                data-testid="cyclone-cohort-sheltered"
+                className="rounded-full border border-emerald-500/60 bg-emerald-950/60 px-2.5 py-0.5 font-semibold text-emerald-300"
+              >
+                Cohort Sheltered in Interior Core ✓
+              </span>
+            ) : (
+              <span
+                data-testid="cyclone-cohort-exposed"
+                className="rounded-full border border-amber-500/40 bg-amber-950/40 px-2.5 py-0.5 font-semibold text-amber-300"
+              >
+                Cohort Staging Near Perimeter
+              </span>
+            )}
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 820 380"
           className="w-full h-auto rounded-xl border border-slate-800/80 bg-slate-900/60"
           role="img"
           aria-label="Academic Quad Auditorium Cyclone Shelter Diagram"
@@ -285,7 +344,8 @@ export function CycloneShelterCanvas({
               </text>
             </g>
           )}
-        </svg>
+          </svg>
+        )}
 
         {/* Action Controls Footer */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2.5">

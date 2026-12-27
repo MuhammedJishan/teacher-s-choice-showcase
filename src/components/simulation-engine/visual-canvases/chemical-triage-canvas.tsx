@@ -16,6 +16,8 @@ interface ChemicalTriageCanvasProps {
   casualtyInFreshAir: boolean;
   onObjectClick: (objectId: string) => void;
   selectedObjectId?: string | null;
+  buildingName?: string | undefined;
+  compactUnifiedMode?: boolean | undefined;
 }
 
 export function ChemicalTriageCanvas({
@@ -28,6 +30,8 @@ export function ChemicalTriageCanvas({
   casualtyInFreshAir,
   onObjectClick,
   selectedObjectId,
+  buildingName = "Chemistry Laboratory Corridor",
+  compactUnifiedMode = false,
 }: ChemicalTriageCanvasProps) {
   const statusColors =
     vaporStatus === "critical"
@@ -48,7 +52,7 @@ export function ChemicalTriageCanvas({
         <div className="flex items-center gap-2">
           <FlaskConical className="size-4 text-emerald-400" />
           <span className="font-bold text-xs sm:text-sm tracking-tight text-slate-100">
-            Building B Chemistry Corridor — Chemical Inhalation &amp; Eyewash Triage
+            {buildingName} — Chemical Inhalation &amp; Eyewash Triage
           </span>
         </div>
 
@@ -86,10 +90,65 @@ export function ChemicalTriageCanvas({
         </span>
       </div>
 
-      {/* Triage Zone SVG */}
-      <div className="relative p-3 sm:p-4 bg-slate-950">
-        <svg
-          viewBox="0 0 820 350"
+      {/* Triage Zone Controls (Compact Unified Chips or Standalone SVG) */}
+      <div className="relative p-3 bg-slate-950">
+        {compactUnifiedMode ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => onObjectClick("isolate_vapor_source")}
+              data-testid="interactive-vapor-source"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                vaporSourceIsolated
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-red-500/70 bg-red-950/50 text-red-200"
+              }`}
+            >
+              Vapor Source: {vaporSourceIsolated ? "Sealed ✓" : "Leaking"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("activate_eyewash")}
+              data-testid="interactive-eyewash-station"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                eyewashActivated
+                  ? "border-cyan-500 bg-cyan-950/60 text-cyan-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Eyewash Bay: {eyewashMinutes}/15 min
+            </button>
+            <button
+              type="button"
+              onClick={() => onObjectClick("move_to_fresh_air")}
+              data-testid="interactive-fresh-air-zone"
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                casualtyInFreshAir
+                  ? "border-emerald-500 bg-emerald-950/60 text-emerald-200"
+                  : "border-slate-700 bg-slate-900 text-slate-200"
+              }`}
+            >
+              Upwind Fresh-Air Zone
+            </button>
+            {casualtyInFreshAir ? (
+              <span
+                data-testid="casualty-in-fresh-air"
+                className="rounded-full border border-emerald-500/60 bg-emerald-950/60 px-2.5 py-0.5 font-semibold text-emerald-300"
+              >
+                Casualty in Fresh Air ✓
+              </span>
+            ) : (
+              <span
+                data-testid="casualty-in-eyewash-bay"
+                className="rounded-full border border-cyan-500/40 bg-cyan-950/40 px-2.5 py-0.5 font-semibold text-cyan-300"
+              >
+                Casualty at Eyewash Station
+              </span>
+            )}
+          </div>
+        ) : (
+          <svg
+            viewBox="0 0 820 350"
           className="w-full h-auto rounded-xl border border-slate-800/80 bg-slate-900/60"
           role="img"
           aria-label="Chemistry Corridor Vapor Isolation, Eyewash Station, and Upwind Fresh Air Triage Map"
@@ -280,6 +339,7 @@ export function ChemicalTriageCanvas({
             </g>
           )}
         </svg>
+        )}
 
         {/* Action Controls Footer */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2.5">

@@ -314,7 +314,7 @@ describe("ReadySphere Milestone 6.3 · Global Multi-Institution Architecture Tes
   });
 
   // TEST 8: Existing Alliance University functionality after migration
-  it("defaults seamlessly to Alliance University demonstration data when in demo mode or unassigned", async () => {
+  it("defaults seamlessly to Acharya demonstration data when in demo mode or unassigned", async () => {
     function TestDemoDefault() {
       const { activeInstitution, activeCampus } = useAuth();
       return (
@@ -334,8 +334,8 @@ describe("ReadySphere Milestone 6.3 · Global Multi-Institution Architecture Tes
     );
 
     expect(screen.getByTestId("inst-id").textContent).toBe(ALLIANCE_DEMO_INSTITUTION_ID);
-    expect(screen.getByTestId("inst-name").textContent).toBe("Alliance University");
-    expect(screen.getByTestId("campus-name").textContent).toBe("Central Campus");
+    expect(screen.getByTestId("inst-name").textContent).toBe("Acharya");
+    expect(screen.getByTestId("campus-name").textContent).toBe("Acharya Central Campus");
     expect(screen.getByTestId("country").textContent).toBe("India");
   });
 

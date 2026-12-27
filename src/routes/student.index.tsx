@@ -162,7 +162,7 @@ function StudentDashboard() {
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-xs text-white">
               <Sparkles className="size-3.5 text-blue-200" />
               <span>
-                B.TECH CSE CAPSTONE · STUDENT SAFETY PORTAL
+                READYSPHERE · STUDENT SAFETY PORTAL
                 {isPersisted && " · SUPABASE CLOUD SYNC ACTIVE"}
               </span>
             </div>
@@ -223,7 +223,7 @@ function StudentDashboard() {
           <div className="rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-md text-white text-center flex flex-col items-center justify-center">
             <Ring value={preparednessScore} size={140} label="Preparedness" />
             <p className="mt-2 text-xs font-medium text-blue-100">
-              {user ? "Personal Preparedness Score" : "Demonstration Cohort · B.Tech CSE"}
+              {user ? "Personal Preparedness Score" : "Demonstration Learner Cohort"}
             </p>
           </div>
         </div>
@@ -731,11 +731,11 @@ function StudentDashboard() {
         </Panel>
       </div>
 
-      {/* Academic Capstone Status Notice */}
+      {/* Platform Status Notice */}
       <div className="rounded-2xl border border-slate-200/80 bg-slate-100/60 p-4 text-center space-y-1">
         <p className="text-xs text-slate-700">
-          <b>ReadySphere</b> · B.Tech Computer Science & Engineering Capstone Project ·{" "}
-          <b>Alliance University – Central Campus, Anekal, Bengaluru</b>
+          <b>ReadySphere</b> · Emergency Preparedness &amp; Evacuation Platform ·{" "}
+          <b>{activeInstitution.name} – {activeCampus.name}</b>
         </p>
         <p className="text-[11px] text-slate-500">
           Academic demonstration platform. Student progress and drill results are saved to

@@ -1374,12 +1374,12 @@ describe("ReadySphere Milestone 7.0.1 · Authentication & Tenant Authorization C
     await waitFor(() => {
       expect(screen.getByTestId("user-state").textContent).toBe("guest");
       expect(screen.getByTestId("guest-demo-mode").textContent).toBe("true");
-      // Guest demo correctly defaults to Alliance University demonstration tenant
+      // Guest demo correctly defaults to Acharya demonstration tenant
       expect(screen.getByTestId("demo-institution-id").textContent).toBe(
         ALLIANCE_DEMO_INSTITUTION_ID,
       );
-      expect(screen.getByTestId("demo-institution-name").textContent).toBe("Alliance University");
-      expect(screen.getByTestId("demo-campus-name").textContent).toBe("Central Campus");
+      expect(screen.getByTestId("demo-institution-name").textContent).toBe("Acharya");
+      expect(screen.getByTestId("demo-campus-name").textContent).toBe("Acharya Central Campus");
     });
   });
 });
